@@ -489,7 +489,7 @@ public class EmployeeorderController {
         // #1094 selbst heraus. Die Ueberschneidung mit der Vertragslaufzeit bleibt, sie ist eine
         // andere Frage.
         var orders = new ArrayList<>(customerorderService.getVisibleCustomerorders().stream()
-            .filter(co -> co.getCustomer().getId().equals(form.getCustomerId()))
+            .filter(co -> co.involves(form.getCustomerId()))
             .filter(co -> co.getValidity().overlaps(validity))
             .toList());
         // In edit mode, ensure the stored order appears even if hidden or expired

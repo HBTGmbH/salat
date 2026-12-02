@@ -101,7 +101,7 @@ public class SuborderController {
     final var selectedCustomerId = fCustomerId;
     if (fCustomerId != null && fCustomerId > 0) {
       visibleCustomerOrders = visibleCustomerOrders.stream()
-          .filter(co -> co.getCustomer().getId().equals(selectedCustomerId))
+          .filter(co -> co.involves(selectedCustomerId))
           .toList();
     }
     model.addAttribute("hits", hits);
@@ -547,7 +547,7 @@ public class SuborderController {
 
     // Customer orders for the dropdown (all visible if manager, else only responsible ones)
     var customerorders = new ArrayList<>(customerorderService.getVisibleCustomerorders().stream()
-            .filter(co -> co.getCustomer().getId().equals(form.getCustomerId()))
+            .filter(co -> co.involves(form.getCustomerId()))
             .toList());
     // In edit mode, ensure the stored order appears even if hidden or expired
     if (isEdit && form.getCustomerorderId() != null

@@ -299,6 +299,11 @@ public class Customerorder extends AuditedEntity implements Serializable {
             || (intermediary != null && customerIds.contains(intermediary.getId()));
     }
 
+    /** {@link #involvesAnyOf} for one customer, as an order select chosen by customer asks (#1609); none for null. */
+    public boolean involves(Long customerId) {
+        return customerId != null && involvesAnyOf(List.of(customerId));
+    }
+
     public LocalDateRange getValidity() {
         return new LocalDateRange(getFromDate(), getUntilDate());
     }
