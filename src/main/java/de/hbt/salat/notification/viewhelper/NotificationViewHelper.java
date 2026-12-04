@@ -1,12 +1,12 @@
 package de.hbt.salat.notification.viewhelper;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 import de.hbt.salat.notification.domain.Notification;
 
 @Slf4j
@@ -19,7 +19,7 @@ public record NotificationViewHelper(
         boolean read,
         LocalDateTime created) {
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final JsonMapper OBJECT_MAPPER = JsonMapper.shared();
     private static final TypeReference<List<String>> STRING_LIST = new TypeReference<>() {};
 
     public static NotificationViewHelper from(Notification n, MessageSource messages) {

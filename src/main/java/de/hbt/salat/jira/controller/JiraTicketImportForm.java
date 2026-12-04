@@ -1,13 +1,13 @@
 package de.hbt.salat.jira.controller;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 import de.hbt.salat.jira.domain.JiraImportColumn;
 import de.hbt.salat.jira.domain.JiraImportTarget;
 
@@ -31,7 +31,7 @@ public class JiraTicketImportForm {
   /** The reading of every column as a JSON array of {@code {target, fieldName, inherited}}. */
   private String mapping;
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.shared();
 
   @Getter
   @Setter
@@ -61,7 +61,7 @@ public class JiraTicketImportForm {
     if (mapping == null || mapping.isBlank()) return List.of();
     try {
       return JSON.readValue(mapping, new TypeReference<List<Column>>() {}).stream().map(Column::toColumn).toList();
-    } catch (JsonProcessingException ex) {
+    } catch (JacksonException ex) {
       return List.of();
     }
   }
