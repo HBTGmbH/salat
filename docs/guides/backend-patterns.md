@@ -193,7 +193,12 @@ Controller gelten, dazu:
 ---
 
 ## DTO Pattern
-- Class annotations: `@Builder @Data @Jacksonized @AllArgsConstructor`
+- Class annotations: `@Builder @Data @AllArgsConstructor`
+- JSON goes through Jackson 3 (`tools.jackson.*`), never through Jackson 2 (`com.fasterxml.jackson.databind`,
+  `com.fasterxml.jackson.core`); the annotations stay in `com.fasterxml.jackson.annotation`. A mapper of
+  one's own is `JsonMapper.shared()` or built with `JsonMapper.builder()` (#1611)
+- No `@Jacksonized`, `lombok.config` refuses it: Jackson 3 would read the DTO through the builder, whose
+  methods do not carry our own formats such as `@HoursMinutes`. Jackson reads it through its constructor (#1611)
 - Static factory method `from(Entity)` maps entity → DTO (include all audit fields)
 - Mutator `copyTo(Entity)` applies mutable fields back to the entity; never overwrite `id` or audit fields
 - `isNew()` helper returns `id == null`

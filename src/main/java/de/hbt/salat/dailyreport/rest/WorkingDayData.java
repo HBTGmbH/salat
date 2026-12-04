@@ -8,7 +8,6 @@ import java.time.LocalTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.extern.jackson.Jacksonized;
 import de.hbt.salat.common.json.HoursMinutes;
 import de.hbt.salat.common.json.TimeOfDay;
 import de.hbt.salat.common.util.DateUtils;
@@ -22,7 +21,6 @@ import de.hbt.salat.dailyreport.domain.Workingday.WorkingDayType;
  */
 @Getter
 @Builder
-@Jacksonized
 @AllArgsConstructor
 @Schema(description = "Arbeitstaginformationen zu einem Arbeitstag")
 public class WorkingDayData {

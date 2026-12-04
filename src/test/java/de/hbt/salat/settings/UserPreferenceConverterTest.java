@@ -2,6 +2,7 @@ package de.hbt.salat.settings;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
@@ -85,6 +86,38 @@ public class UserPreferenceConverterTest {
 
     assertThat(deserialized.getModule("daily")).containsEntry("workDayStart", "09:00");
     assertThat(deserialized.getModule("other")).containsEntry("someKey", "someValue");
+  }
+
+  /** Every kind of value the modules store, in the form the column holds them since before #1611. */
+  @Test
+  void stored_values_of_every_kind_are_read_as_before() {
+    String json = """
+        {"beta":{"enabled":["a","b"]},"achievement":{"announce":false},\
+        "daily":{"workDayStart":"08:30","considerMandatoryBreak":"true"},"ui":{}}""";
+
+    UserPreferenceMap map = converter.convertToEntityAttribute(json);
+
+    assertThat(map.getModule("beta")).containsEntry("enabled", List.of("a", "b"));
+    assertThat(map.getModule("achievement")).containsEntry("announce", false);
+    assertThat(map.getModule("daily"))
+        .containsEntry("workDayStart", "08:30")
+        .containsEntry("considerMandatoryBreak", "true");
+    assertThat(map.getModule("ui")).isEmpty();
+  }
+
+  /**
+   * What is written stays compact JSON, a list in its order, a boolean a boolean — the form older versions read
+   * (#1611). One module at a time: the map does not keep the order of its modules.
+   */
+  @Test
+  void what_is_written_keeps_its_form() {
+    assertThat(written("beta", Map.of("enabled", List.of("b", "a")))).isEqualTo("{\"beta\":{\"enabled\":[\"b\",\"a\"]}}");
+    assertThat(written("achievement", Map.of("announce", false))).isEqualTo("{\"achievement\":{\"announce\":false}}");
+    assertThat(written("daily", Map.of("workDayStart", "08:30"))).isEqualTo("{\"daily\":{\"workDayStart\":\"08:30\"}}");
+  }
+
+  private String written(String module, Map<String, Object> values) {
+    return converter.convertToDatabaseColumn(new UserPreferenceMap(Map.of(module, values)));
   }
 
   @Test
