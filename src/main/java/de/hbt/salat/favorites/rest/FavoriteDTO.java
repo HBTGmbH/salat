@@ -12,14 +12,12 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.extern.jackson.Jacksonized;
 import de.hbt.salat.common.json.HoursMinutes;
 
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
 @Data
-@Jacksonized
 @Schema(description = "Favorite für eine Zeitbuchung", name = "Favorite")
 public class FavoriteDTO implements Serializable {
   @Schema(description = "Eindeutige ID des Favoriten, wird vom System vergeben", example = "1")

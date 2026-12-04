@@ -9,7 +9,6 @@ import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import lombok.extern.jackson.Jacksonized;
 import de.hbt.salat.order.domain.OrderType;
 import de.hbt.salat.order.domain.SurchargeKind;
 
@@ -25,7 +24,6 @@ import de.hbt.salat.order.domain.SurchargeKind;
  */
 @Data
 @Builder
-@Jacksonized
 @AllArgsConstructor
 public class TimereportDTO implements Serializable {
 

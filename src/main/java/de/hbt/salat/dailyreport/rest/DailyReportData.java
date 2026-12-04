@@ -21,7 +21,6 @@ import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
-import lombok.extern.jackson.Jacksonized;
 import de.hbt.salat.common.exception.InvalidDataException;
 import de.hbt.salat.common.json.HoursMinutes;
 import de.hbt.salat.common.util.DataValidationUtils;
@@ -35,7 +34,6 @@ import de.hbt.salat.order.domain.SurchargeKind;
 @EqualsAndHashCode
 @ToString
 @Schema(description = "Zeitbuchung")
-@Jacksonized
 @AllArgsConstructor
 public class DailyReportData {
 

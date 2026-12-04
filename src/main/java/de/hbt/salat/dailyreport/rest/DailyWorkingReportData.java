@@ -15,14 +15,12 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.ToString;
-import lombok.extern.jackson.Jacksonized;
 import de.hbt.salat.common.json.HoursMinutes;
 import de.hbt.salat.common.json.TimeOfDay;
 import de.hbt.salat.dailyreport.domain.Workingday.WorkingDayType;
 
 @Getter
 @Builder(toBuilder = true)
-@Jacksonized
 @AllArgsConstructor
 @EqualsAndHashCode
 @ToString

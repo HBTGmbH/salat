@@ -6,11 +6,9 @@ import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import lombok.extern.jackson.Jacksonized;
 
 @Builder
 @Data
-@Jacksonized
 @AllArgsConstructor
 public class CustomerDTO implements Serializable {
 
