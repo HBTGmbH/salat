@@ -1,7 +1,5 @@
 package de.hbt.salat.achievement.viewhelper;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import de.hbt.salat.achievement.domain.AchievementQuote;
 import de.hbt.salat.common.util.ClockProvider;
 import java.io.IOException;
@@ -11,6 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Three to five quotes per level of every achievement (#1501) - from films, series, music and
@@ -59,9 +60,11 @@ public class AchievementQuotes {
       if (in == null) {
         throw new IllegalStateException("missing " + RESOURCE);
       }
-      return new ObjectMapper().readValue(in, new TypeReference<>() {});
+      return JsonMapper.shared().readValue(in, new TypeReference<>() {});
     } catch (IOException e) {
       throw new UncheckedIOException("unreadable " + RESOURCE, e);
+    } catch (JacksonException e) {
+      throw new IllegalStateException("unreadable " + RESOURCE, e);
     }
   }
 }

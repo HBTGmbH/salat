@@ -1,13 +1,12 @@
 package de.hbt.salat.settings.domain;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 @Converter(autoApply = false)
@@ -16,10 +15,11 @@ public class UserPreferenceConverter implements AttributeConverter<UserPreferenc
   private static final TypeReference<Map<String, Map<String, Object>>> MAP_TYPE =
       new TypeReference<>() {};
 
-  private static final ObjectMapper objectMapper = new ObjectMapper()
-      .findAndRegisterModules()
-      .disable(SerializationFeature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS)
-      .disable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+  /**
+   * The modules store strings, lists and booleans only (#1611); Jackson 3 writes them in the form Jackson 2 did, so the
+   * defaults are enough.
+   */
+  private static final JsonMapper objectMapper = JsonMapper.shared();
 
   @Override
   public String convertToDatabaseColumn(UserPreferenceMap map) {

@@ -1,7 +1,5 @@
 package de.hbt.salat.notification.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +8,8 @@ import org.springframework.context.MessageSource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import de.hbt.salat.auth.domain.AuthorizedUser;
 import de.hbt.salat.auth.domain.Authorized;
 import de.hbt.salat.auth.persistence.SalatUserRepository;
@@ -33,7 +33,7 @@ import de.hbt.salat.notification.persistence.RecipientReferences;
 @Authorized
 public class NotificationService {
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final JsonMapper OBJECT_MAPPER = JsonMapper.shared();
 
     private final NotificationRepository notificationRepository;
     private final SalatUserRepository salatUserRepository;
@@ -168,7 +168,7 @@ public class NotificationService {
         if (params == null || params.isEmpty()) return null;
         try {
             return OBJECT_MAPPER.writeValueAsString(params);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("Failed to serialize notification params", e);
             return null;
         }

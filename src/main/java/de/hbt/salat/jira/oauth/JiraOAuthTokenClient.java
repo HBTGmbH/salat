@@ -3,7 +3,6 @@ package de.hbt.salat.jira.oauth;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -13,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.json.JsonMapper;
 import de.hbt.salat.common.SalatProperties.Jira.OAuth;
 
 /**
@@ -31,7 +31,7 @@ import de.hbt.salat.common.SalatProperties.Jira.OAuth;
 @Component
 class JiraOAuthTokenClient {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.shared();
 
   private final RestClient restClient;
 
@@ -85,7 +85,7 @@ class JiraOAuthTokenClient {
   private static String errorOf(RestClientResponseException ex) {
     try {
       var error = JSON.readTree(ex.getResponseBodyAsByteArray()).path("error");
-      return error.isTextual() ? error.asText() : "unknown";
+      return error.isString() ? error.asString() : "unknown";
     } catch (Exception unreadable) {
       return "unknown";
     }
