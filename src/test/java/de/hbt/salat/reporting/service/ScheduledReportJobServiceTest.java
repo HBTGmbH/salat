@@ -28,6 +28,7 @@ import de.hbt.salat.auth.domain.AuthorizedUser;
 import de.hbt.salat.common.exception.AuthorizationException;
 import de.hbt.salat.reporting.auth.ReportAuthorization;
 import de.hbt.salat.reporting.domain.ReportDefinition;
+import de.hbt.salat.reporting.domain.ReportParameter;
 import de.hbt.salat.reporting.domain.ReportResult.ErrorInfo;
 import de.hbt.salat.reporting.domain.ScheduledReportExecutionHistory;
 import de.hbt.salat.reporting.domain.ScheduledReportJob;
@@ -153,6 +154,51 @@ class ScheduledReportJobServiceTest {
     verify(historyRepository).save(history.capture());
     assertThat(history.getValue().isSuccess()).isFalse();
     assertThat(history.getValue().getMessage()).isEqualTo("DuplicateColumnName:Mehrfach vorkommende Spaltennamen: id.");
+  }
+
+  /** The parameters are JSON typed into the job form, pretty-printed or not; the report gets them as stored (#1611). */
+  @Test
+  void the_parameters_typed_into_the_job_reach_the_report() {
+    var definition = new ReportDefinition();
+    ReflectionTestUtils.setField(definition, "id", 7L);
+    var job = job(1L, OWNER);
+    job.setReportDefinition(definition);
+    job.setRecipientEmails("person-a@example.org");
+    job.setReportParameters("""
+        [
+          {
+            "name": "tl_sign",
+            "type": "string",
+            "value": "abc"
+          },
+          {"name":"startdate","type":"string","value":"2026-01-01"}
+        ]""");
+    when(scheduledReportJobRepository.findById(1L)).thenReturn(Optional.of(job));
+    when(reportEmailService.sendReportEmail(eq(7L), any(), any(), anyBoolean()))
+        .thenReturn(new ReportEmailService.SendResult(1, false, false, null));
+
+    scheduledReportJobService.executeScheduledReportJobById(1L);
+
+    verify(reportEmailService).sendReportEmail(eq(7L), eq(List.of(
+        new ReportParameter("tl_sign", "string", "abc"),
+        new ReportParameter("startdate", "string", "2026-01-01"))), any(), anyBoolean());
+  }
+
+  @Test
+  void unreadable_parameters_run_the_report_without_any() {
+    var definition = new ReportDefinition();
+    ReflectionTestUtils.setField(definition, "id", 7L);
+    var job = job(1L, OWNER);
+    job.setReportDefinition(definition);
+    job.setRecipientEmails("person-a@example.org");
+    job.setReportParameters("kein JSON");
+    when(scheduledReportJobRepository.findById(1L)).thenReturn(Optional.of(job));
+    when(reportEmailService.sendReportEmail(eq(7L), any(), any(), anyBoolean()))
+        .thenReturn(new ReportEmailService.SendResult(1, false, false, null));
+
+    scheduledReportJobService.executeScheduledReportJobById(1L);
+
+    verify(reportEmailService).sendReportEmail(eq(7L), eq(List.of()), any(), anyBoolean());
   }
 
   private static ScheduledReportJob job(long id, Long ownerUserId) {
