@@ -1,6 +1,7 @@
 package de.hbt.salat.jira.persistence;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -35,6 +36,13 @@ public interface JiraReplicationRunRepository extends JpaRepository<JiraReplicat
    */
   Optional<JiraReplicationRun> findFirstByReplicationIdAndStatusOrderByStartedAtDesc(long replicationId,
                                                                                     Status status);
+
+  /** The latest run of this replication with one of these statuses (#1597). */
+  Optional<JiraReplicationRun> findFirstByReplicationIdAndStatusInOrderByStartedAtDesc(long replicationId,
+                                                                                      Collection<Status> statuses);
+
+  /** The first run of this replication (#1597). */
+  Optional<JiraReplicationRun> findFirstByReplicationIdOrderByStartedAtAsc(long replicationId);
 
   /**
    * The running runs of every replication of exactly this scope (#1386), the latest first. Two

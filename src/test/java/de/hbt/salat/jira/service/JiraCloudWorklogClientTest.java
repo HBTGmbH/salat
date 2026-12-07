@@ -105,6 +105,25 @@ class JiraCloudWorklogClientTest {
         .isInstanceOf(JiraWorklogNotFoundException.class);
   }
 
+  /** The worklogs go to the same JIRA as the search, and answer its rate limit the same way (#1597). */
+  @Test
+  void testARateLimitedWorklogIsWrittenOnTheRetryAndASecondRateLimitStopsTheSync() {
+    client.pauseWith(duration -> { });
+    jira.expect(requestTo(startsWith(WORKLOGS_URL + "?")))
+        .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "2"));
+    jira.expect(requestTo(startsWith(WORKLOGS_URL + "?")))
+        .andRespond(withSuccess("""
+            {"id": "20202"}""", MediaType.APPLICATION_JSON));
+    jira.expect(requestTo(startsWith(WORKLOGS_URL + "/20202?")))
+        .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+    jira.expect(requestTo(startsWith(WORKLOGS_URL + "/20202?")))
+        .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+    assertThat(client.create(target(), entry(LocalDate.of(2026, 1, 15), 90))).isEqualTo("20202");
+    assertThatThrownBy(() -> client.delete(target(), "20202")).isInstanceOf(JiraRateLimitedException.class);
+    jira.verify();
+  }
+
   private static JiraWorklogTarget target() {
     return new JiraWorklogTarget("https://mock-jira.com", JiraCredentials.basic("mockUser", "mockPassword"), "MOCK-1");
   }

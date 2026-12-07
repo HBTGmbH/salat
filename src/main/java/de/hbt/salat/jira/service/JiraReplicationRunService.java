@@ -10,12 +10,15 @@ import static de.hbt.salat.common.exception.ErrorCode.JI_REPLICATION_RUN_NOT_FOU
 import static de.hbt.salat.common.exception.ErrorCode.JI_REPLICATION_RUN_NOT_RUNNING;
 import static de.hbt.salat.jira.domain.JiraReplicationRun.MESSAGE_MAX_LENGTH;
 import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.FAILED;
+import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.INCOMPLETE;
 import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.RUNNING;
 import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.SKIPPED;
 import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.SUCCEEDED;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -59,7 +62,7 @@ import de.hbt.salat.jira.persistence.JiraReplicationRunStepRepository;
 @Authorized(requiresManager = true)
 public class JiraReplicationRunService {
 
-  private static final DateTimeFormatter STARTED_AT_FORMAT =
+  static final DateTimeFormatter STARTED_AT_FORMAT =
       DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
   private final JiraReplicationRunRepository runRepository;
@@ -108,6 +111,18 @@ public class JiraReplicationRunService {
         .status(RUNNING)
         .triggeredBy(trigger)
         .build());
+  }
+
+  /**
+   * Since when this replication has done no work (#1597): the start of its latest run that read the
+   * tickets, succeeded or incomplete, otherwise the start of its first run. Empty for a replication
+   * that has never run.
+   */
+  public Optional<LocalDateTime> idleSince(long replicationId) {
+    return runRepository.findFirstByReplicationIdAndStatusInOrderByStartedAtDesc(replicationId,
+            List.of(SUCCEEDED, INCOMPLETE))
+        .or(() -> runRepository.findFirstByReplicationIdOrderByStartedAtAsc(replicationId))
+        .map(JiraReplicationRun::getStartedAt);
   }
 
   /** Records that a run did not even begin, because the same replication was still running. */

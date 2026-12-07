@@ -58,7 +58,7 @@ class JiraReplicationRestControllerTest {
 
   @Test
   void with_jira_switched_off_a_single_replication_is_refused_with_the_code() throws Exception {
-    when(replicationService.runRecorded(7L, MANUAL)).thenThrow(new BusinessRuleException(ErrorCode.JI_DISABLED));
+    doThrow(new BusinessRuleException(ErrorCode.JI_DISABLED)).when(replicationService).runRecorded(7L, MANUAL);
 
     mockMvc.perform(post("/api/jira/replication/run/7"))
         .andExpect(status().isConflict())
@@ -67,8 +67,8 @@ class JiraReplicationRestControllerTest {
 
   @Test
   void a_switched_off_replication_is_refused_with_the_code() throws Exception {
-    when(replicationService.runRecorded(7L, MANUAL))
-        .thenThrow(new BusinessRuleException(ErrorCode.JI_REPLICATION_DISABLED));
+    doThrow(new BusinessRuleException(ErrorCode.JI_REPLICATION_DISABLED))
+        .when(replicationService).runRecorded(7L, MANUAL);
 
     mockMvc.perform(post("/api/jira/replication/run/7"))
         .andExpect(status().isConflict())

@@ -10,6 +10,7 @@ import static de.hbt.salat.jira.domain.JiraReplicationRunStep.Step.READ_TICKETS;
 import static de.hbt.salat.jira.domain.JiraReplicationRunStep.Step.WRITE_WORKLOGS;
 import static de.hbt.salat.jira.service.JiraCredentialRedaction.redacted;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,6 +37,7 @@ import de.hbt.salat.jira.configuration.JiraSwitch;
 import de.hbt.salat.jira.domain.JiraAuthMethod;
 import de.hbt.salat.jira.domain.JiraFieldConfig;
 import de.hbt.salat.jira.domain.JiraReplicationConfig;
+import de.hbt.salat.jira.domain.JiraReplicationRun;
 import de.hbt.salat.jira.domain.JiraReplicationRun.Trigger;
 import de.hbt.salat.jira.domain.JiraReplicationRunStep;
 import de.hbt.salat.jira.domain.JiraTicket;
@@ -78,17 +80,20 @@ public class JiraReplicationService {
    * @throws de.hbt.salat.common.exception.BusinessRuleException when the replication is still
    *     running — no row is written then, the caller decides what that means
    */
-  public JiraReplicationResult runRecorded(long replicationId, Trigger trigger) {
+  public void runRecorded(long replicationId, Trigger trigger) {
     var run = runService.startRun(replicationId, trigger);
-    return continueRun(run.getId(), replicationId);
+    continueRun(run.getId(), replicationId);
   }
 
   /**
    * Carries out a run that is already open (#1282) — the part of a manual run that goes on in the
    * background, after the row was written on the request thread. Ids rather than entities: the row
    * is read afresh at the end anyway, and between start and end lies the whole run.
+   *
+   * <p>A rate limit of JIRA (#1597) ends the run in its row without an exception: skipped, or failed
+   * once the replication has done no work for longer than {@link #RATE_LIMIT_TOLERANCE}.
    */
-  public JiraReplicationResult continueRun(long runId, long replicationId) {
+  public void continueRun(long runId, long replicationId) {
     JiraCredentials credentials = null;
     JiraReplicationResult result;
     try {
@@ -96,6 +101,9 @@ public class JiraReplicationService {
           .orElseThrow(() -> new IllegalArgumentException("Unknown replication config id=" + replicationId));
       credentials = credentialStore.credentialsOf(cfg);
       result = runReplication(cfg, credentials, step -> recordStep(runId, step));
+    } catch (JiraRateLimitedException ex) {
+      finishRateLimited(runId, replicationId, ex);
+      return;
     } catch (ErrorCodeException ex) {
       // A rule of the application, credentials that cannot be read above all (#1432): the history
       // says it in the words the form uses, not as a code.
@@ -106,7 +114,45 @@ public class JiraReplicationService {
       throw ex;
     }
     runService.finishRun(runId, result.status(), result.summary());
-    return result;
+  }
+
+  /**
+   * How long a replication may do no work while JIRA rate-limits it before its run counts as failed
+   * (#1597): six hourly runs. Until then a rate limit is a state of the other side, and the next run
+   * picks up the changes from the watermark.
+   */
+  static final Duration RATE_LIMIT_TOLERANCE = Duration.ofHours(6);
+
+  /**
+   * Ends a run that JIRA rate-limited (#1597), also on the one retry: skipped with a WARN line, or
+   * failed with an ERROR once the replication has done no work for longer than
+   * {@link #RATE_LIMIT_TOLERANCE}. No stacktrace either way — the cause is known.
+   */
+  private void finishRateLimited(long runId, long replicationId, JiraRateLimitedException ex) {
+    var idleSince = runService.idleSince(replicationId);
+    var limitedTooLong = idleSince
+        .map(since -> Duration.between(since, DateTimeUtils.now()).compareTo(RATE_LIMIT_TOLERANCE) > 0)
+        .orElse(false);
+    if (limitedTooLong) {
+      var since = idleSince.get();
+      log.error("JIRA replication {} rate-limited by JIRA (HTTP 429{}), no run did its work since {}",
+          replicationId, retryAfterOf(ex), since);
+      runService.finishRun(runId, FAILED, "Abgebrochen: JIRA begrenzt die Anfragen (HTTP 429), seit %s hat kein Lauf "
+          .formatted(since.format(JiraReplicationRunService.STARTED_AT_FORMAT)) + "mehr Tickets gelesen.");
+      return;
+    }
+    log.warn("JIRA replication {} skipped, rate-limited by JIRA (HTTP 429{})", replicationId, retryAfterOf(ex));
+    runService.finishRun(runId, SKIPPED, rateLimitMessage(ex));
+  }
+
+  /** The message of a run or step that JIRA rate-limited (#1597), German like the run history. */
+  private static String rateLimitMessage(JiraRateLimitedException ex) {
+    return "Übersprungen: JIRA begrenzt gerade die Anfragen (HTTP 429%s). Der nächste Lauf holt die Änderungen nach."
+        .formatted(retryAfterOf(ex));
+  }
+
+  private static String retryAfterOf(JiraRateLimitedException ex) {
+    return ex.getRetryAfter() == null ? "" : ", Retry-After " + ex.getRetryAfter().toSeconds() + " s";
   }
 
   /**
@@ -173,6 +219,9 @@ public class JiraReplicationService {
     TicketReading reading;
     try {
       reading = replicateTickets(cfg, credentials);
+    } catch (JiraRateLimitedException ex) {
+      recordStep(steps, READ_TICKETS, startedAt, SKIPPED, rateLimitMessage(ex));
+      throw ex;
     } catch (RuntimeException ex) {
       recordFailedStep(steps, READ_TICKETS, startedAt, reasonOf(ex, credentials));
       throw ex;
@@ -214,6 +263,11 @@ public class JiraReplicationService {
         syncCredentials = credentialStore.credentialsOf(cfg);
       }
       outcome = worklogSyncService.sync(cfg, syncCredentials);
+    } catch (JiraRateLimitedException ex) {
+      // The tickets are read, the worklogs written so far are remembered; the next run writes the rest (#1597).
+      log.warn("Worklog sync of {} skipped, rate-limited by JIRA (HTTP 429{})", cfg.getName(), retryAfterOf(ex));
+      recordStep(steps, WRITE_WORKLOGS, startedAt, SKIPPED, rateLimitMessage(ex));
+      return WorklogWriting.NOTHING;
     } catch (ErrorCodeException ex) {
       log.error("Worklog sync failed after the replication of {}: {}", cfg.getName(), ex.getMessage());
       return failedWorklogStep(steps, startedAt, germanTextOf(ex));
@@ -257,12 +311,18 @@ public class JiraReplicationService {
   /** A step that broke off. */
   private static void recordFailedStep(Consumer<JiraReplicationRunStep> steps, JiraReplicationRunStep.Step step,
                                        LocalDateTime startedAt, String reason) {
+    recordStep(steps, step, startedAt, FAILED, reason);
+  }
+
+  /** A step that ended without counters: broke off, or skipped (#1597). */
+  private static void recordStep(Consumer<JiraReplicationRunStep> steps, JiraReplicationRunStep.Step step,
+                                 LocalDateTime startedAt, JiraReplicationRun.Status status, String message) {
     steps.accept(JiraReplicationRunStep.builder()
         .step(step)
         .startedAt(startedAt)
         .finishedAt(DateTimeUtils.now())
-        .status(FAILED)
-        .message(reason)
+        .status(status)
+        .message(message)
         .build());
   }
 

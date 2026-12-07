@@ -18,11 +18,11 @@ abstract class AbstractJiraSearchClient extends AbstractJiraRestClient implement
    * differ in where it lives, so the request itself is shared and each client passes its own path.
    */
   protected List<JiraField> fetchFields(JiraFieldsRequest request, String path) {
-    var fields = clientFor(request.credentials())
+    var fields = rateLimited(() -> clientFor(request.credentials())
         .get()
         .uri(endpointUrl(request.baseUrl(), path))
         .retrieve()
-        .body(JiraField[].class);
+        .body(JiraField[].class));
     return fields == null ? List.of() : List.of(fields);
   }
 }

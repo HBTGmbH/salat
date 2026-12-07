@@ -56,12 +56,12 @@ abstract class AbstractJiraWorklogClient extends AbstractJiraRestClient implemen
 
     JiraWorklogResponse response;
     try {
-      response = clientFor(target.credentials())
+      response = rateLimited(() -> clientFor(target.credentials())
           .post().uri(url)
           .contentType(MediaType.APPLICATION_JSON)
           .body(body(entry))
           .retrieve()
-          .body(JiraWorklogResponse.class);
+          .body(JiraWorklogResponse.class));
     } catch (RestClientException ex) {
       log.error("JIRA worklog create failed: baseUrl={}, issue={}, date={}",
           target.baseUrl(), target.issueKey(), entry.workDate(), ex);
@@ -83,12 +83,12 @@ abstract class AbstractJiraWorklogClient extends AbstractJiraRestClient implemen
     log.info("JIRA worklog update: baseUrl={}, issue={}, worklogId={}, date={}, minutes={}",
         target.baseUrl(), target.issueKey(), worklogId, entry.workDate(), entry.minutes());
     try {
-      clientFor(target.credentials())
+      rateLimited(() -> clientFor(target.credentials())
           .put().uri(url)
           .contentType(MediaType.APPLICATION_JSON)
           .body(body(entry))
           .retrieve()
-          .toBodilessEntity();
+          .toBodilessEntity());
     } catch (HttpClientErrorException.NotFound ex) {
       throw new JiraWorklogNotFoundException(target.issueKey(), worklogId, ex);
     } catch (RestClientException ex) {
@@ -104,10 +104,10 @@ abstract class AbstractJiraWorklogClient extends AbstractJiraRestClient implemen
     log.info("JIRA worklog delete: baseUrl={}, issue={}, worklogId={}",
         target.baseUrl(), target.issueKey(), worklogId);
     try {
-      clientFor(target.credentials())
+      rateLimited(() -> clientFor(target.credentials())
           .delete().uri(url)
           .retrieve()
-          .toBodilessEntity();
+          .toBodilessEntity());
     } catch (HttpClientErrorException.NotFound ex) {
       throw new JiraWorklogNotFoundException(target.issueKey(), worklogId, ex);
     } catch (RestClientException ex) {

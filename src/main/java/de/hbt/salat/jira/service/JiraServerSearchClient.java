@@ -81,7 +81,7 @@ public class JiraServerSearchClient extends AbstractJiraSearchClient {
 
       JiraServerSearchResponse response;
       try {
-        response = client.get().uri(uri).retrieve().body(JiraServerSearchResponse.class);
+        response = rateLimited(() -> client.get().uri(uri).retrieve().body(JiraServerSearchResponse.class));
       } catch (RestClientException ex) {
         log.error("JIRA server search failed: baseUrl={}, startAt={}, maxResults={}, jqlSnippet={}",
             request.baseUrl(), startAt, request.pageSize(), abbreviate(request.jql(), 120), ex);
