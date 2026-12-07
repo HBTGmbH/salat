@@ -397,6 +397,13 @@ beantwortet**:
 - **Einen Zusammenstoß, der sich auflösen lässt, löst weiter der Service auf, in dem er entsteht**
   (ADR-0033, Nachtrag): #1111 fängt so den doppelt angelegten Arbeitstag und schreibt ihn fort. Der
   Aspekt greift nur, wo vorher niemand fängt.
+- **Wer nach dem Anlegen eines Arbeitstags im selben Vorgang bucht, schreibt in zwei Schritten**
+  (#1596): `upsertWorkingday` legt einen neuen Arbeitstag in eigener Transaktion an (#1111). Eine
+  Transaktion, die vorher schon gelesen hat, sieht ihn unter MySQLs `REPEATABLE READ` nicht, und die
+  Prüfung der Buchung scheitert an `TR-0024`. Der Import (`DailyWorkingReportService`) läuft deshalb
+  ohne umschließende Transaktion: erst alle Arbeitstage, festgeschrieben, dann alle Buchungen in einer
+  neuen Transaktion. Tests dafür laufen mit `SNAPSHOT`-Isolation, H2s Vorgabe `READ COMMITTED`
+  verdeckt den Fehler (`DailyWorkingReportImportTransactionTest`).
 - **Ein Formular, dessen Antwort spürbar dauert und dessen zweites Absenden kollidiert oder etwas
   doppelt anlegt, trägt `data-submit-once`** (heute die Prüfseiten von Freigabe und Abnahme, das
   Öffnen auf der Seite der Abnahme und das Buchungsformular). Einzelheiten in

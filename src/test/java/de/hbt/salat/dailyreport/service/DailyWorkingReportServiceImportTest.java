@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -28,6 +29,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +44,8 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpOutputMessage;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionOperations;
 import de.hbt.salat.auth.domain.AuthorizedUser;
 import de.hbt.salat.common.exception.ErrorCode;
 import de.hbt.salat.common.exception.InvalidDataException;
@@ -135,7 +139,7 @@ class DailyWorkingReportServiceImportTest {
 
     var resolver = new BookingOrderResolver(employeeService, employeecontractService, employeeorderService, authorizedEmployee);
     service = new DailyWorkingReportService(employeecontractDAO, employeeorderDAO, workingdayDAO, workingdayService,
-        timereportService, timereportDAO, resolver);
+        timereportService, timereportDAO, resolver, TransactionOperations.withoutTransaction());
     converter = new DailyWorkingReportCsvConverter(resolver, authorizedUser);
   }
 
@@ -319,6 +323,81 @@ class DailyWorkingReportServiceImportTest {
     verify(workingdayService).upsertWorkingday(stored.capture());
     assertThat(stored.getValue().getStartTime()).isEqualTo(LocalTime.of(7, 15));
     assertThat(stored.getValue().getBreakLength()).isEqualTo(Duration.ofHours(1).plusMinutes(45));
+  }
+
+  /** A line without a type says nothing about a stored day and leaves it as it is (#1596). */
+  @Test
+  void a_line_without_a_type_leaves_a_stored_day_as_it_is() {
+    when(workingdayDAO.getWorkingdayByDateAndEmployeeContractId(DAY, CONTRACT_ID)).thenReturn(storedWorkingday());
+    var report = DailyWorkingReportData.builder().date(DAY).dailyReports(List.of()).build();
+
+    service.updateReports(List.of(report), employee);
+
+    verify(workingdayService, never()).upsertWorkingday(any(Workingday.class));
+  }
+
+  /** A line with a type overwrites start and break of a stored day completely, a missing break included. */
+  @Test
+  void a_line_with_a_type_overwrites_start_and_break_of_a_stored_day() {
+    when(workingdayDAO.getWorkingdayByDateAndEmployeeContractId(DAY, CONTRACT_ID)).thenReturn(storedWorkingday());
+    var report = DailyWorkingReportData.builder()
+        .date(DAY).type(WorkingDayType.WORKED).startTime(LocalTime.of(9, 0)).dailyReports(List.of()).build();
+
+    service.updateReports(List.of(report), employee);
+
+    var stored = ArgumentCaptor.forClass(Workingday.class);
+    verify(workingdayService).upsertWorkingday(stored.capture());
+    assertThat(stored.getValue().getStartTime()).isEqualTo(LocalTime.of(9, 0));
+    assertThat(stored.getValue().getBreakLength()).isEqualTo(Duration.ZERO);
+  }
+
+  /**
+   * The working days are written and committed in a transaction of their own before the one of the bookings
+   * begins (#1596): only then does the check of a booking find the working day the same file creates.
+   */
+  @Test
+  void the_bookings_are_written_in_a_transaction_after_the_one_of_the_working_days() {
+    var events = new ArrayList<String>();
+    var transactions = new TransactionOperations() {
+      private int count;
+
+      @Override
+      public <T> T execute(TransactionCallback<T> action) {
+        var number = ++count;
+        events.add("begin " + number);
+        var result = action.doInTransaction(null);
+        events.add("commit " + number);
+        return result;
+      }
+    };
+    doAnswer(invocation -> events.add("working day"))
+        .when(workingdayService).upsertWorkingday(any(Workingday.class));
+    when(timereportService.createTimereports(anyLong(), anyLong(), any(), any(), any(), anyBoolean(), any(), any(),
+        anyInt())).thenAnswer(invocation -> {
+          events.add("booking");
+          return List.of(1L);
+        });
+    var resolver = new BookingOrderResolver(employeeService, employeecontractService, employeeorderService, authorizedEmployee);
+    var twoSteps = new DailyWorkingReportService(employeecontractDAO, employeeorderDAO, workingdayDAO, workingdayService,
+        timereportService, timereportDAO, resolver, transactions);
+    var report = DailyWorkingReportData.builder()
+        .date(DAY).type(WorkingDayType.WORKED).startTime(LocalTime.of(8, 0))
+        .dailyReports(List.of(DailyReportData.builder()
+            .date(DAY.toString()).employeeorderId(ORDER_ID).duration(Duration.ofHours(1)).comment("Arbeit").build()))
+        .build();
+
+    twoSteps.updateReports(List.of(report), employee);
+
+    assertThat(events).containsExactly("begin 1", "working day", "commit 1", "begin 2", "booking", "commit 2");
+  }
+
+  private static Workingday storedWorkingday() {
+    var workingday = new Workingday();
+    workingday.setRefday(DAY);
+    workingday.setType(WorkingDayType.WORKED);
+    workingday.setStartTime(LocalTime.of(7, 15));
+    workingday.setBreakLength(Duration.ofMinutes(45));
+    return workingday;
   }
 
   @Test
