@@ -6,6 +6,7 @@ import static java.util.Optional.ofNullable;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toMap;
+import static org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED;
 import static de.hbt.salat.common.exception.ErrorCode.EC_EMPLOYEE_CONTRACT_NOT_FOUND;
 import static de.hbt.salat.common.exception.ErrorCode.TR_BOOKING_NO_CONTRACT;
 import static de.hbt.salat.common.exception.ErrorCode.TR_EMPLOYEE_CONTRACT_NOT_FOUND;
@@ -22,11 +23,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 import de.hbt.salat.auth.domain.Authorized;
 import de.hbt.salat.common.exception.AuthorizationException;
 import de.hbt.salat.common.exception.BusinessRuleException;
@@ -59,6 +62,8 @@ public class DailyWorkingReportService {
     private final TimereportService timereportService;
     private final TimereportDAO timereportDAO;
     private final BookingOrderResolver bookingOrderResolver;
+    /** A transaction of its own for each of the two steps of an import (#1596). */
+    private final TransactionOperations transaction;
 
     @Transactional(readOnly = true)
     public List<DailyWorkingReportData> getReportsForMonth(YearMonth month, long employeeContractId) {
@@ -89,6 +94,7 @@ public class DailyWorkingReportService {
      * the page has selected. Which of their contracts a day goes to follows from the day, so a file spanning
      * a change of contract books each day on the contract valid then.
      */
+    @Transactional(propagation = NOT_SUPPORTED)
     public ImportReport createReports(List<DailyWorkingReportData> reports, Employee employee)
             throws AuthorizationException, InvalidDataException, BusinessRuleException
     {
@@ -96,6 +102,7 @@ public class DailyWorkingReportService {
     }
 
     /** As {@link #createReports(List, Employee)}, replacing the bookings of each day and order in the file. */
+    @Transactional(propagation = NOT_SUPPORTED)
     public ImportReport updateReports(List<DailyWorkingReportData> reports, Employee employee)
             throws AuthorizationException, InvalidDataException, BusinessRuleException
     {
@@ -103,11 +110,11 @@ public class DailyWorkingReportService {
     }
 
     private ImportReport importReportOf(List<DailyWorkingReportData> reports, Employee employee, boolean upsert) {
-        return importReport(reports.stream()
+        return importDays(() -> reports.stream()
             .sorted(Comparator.comparing(DailyWorkingReportData::getDate))
             .map(r -> withAssignedOrders(r, booking -> bookingOrderResolver.resolveFor(employee, booking, r.getDate())))
-            .map(r -> doCreateReport(r, upsert, contractIdOf(employee, r.getDate())))
-            .toList());
+            .map(r -> new DayImport(r, contractIdOf(employee, r.getDate())))
+            .toList(), upsert);
     }
 
     private long contractIdOf(Employee employee, LocalDate day) {
@@ -118,22 +125,54 @@ public class DailyWorkingReportService {
         return contract.getId();
     }
 
+    @Transactional(propagation = NOT_SUPPORTED)
     public ImportReport createReports(List<DailyWorkingReportData> reports)
             throws AuthorizationException, InvalidDataException, BusinessRuleException
     {
-        return importReport(groupByContractId(withAssignedOrders(reports)).entrySet().stream()
-            .flatMap(e -> e.getValue().stream().map(r -> doCreateReport(r, false, e.getKey())))
-            .sorted(Comparator.comparing(ImportReport.DayResult::date))
-            .toList());
+        return importDays(() -> daysOf(reports), false);
     }
 
+    @Transactional(propagation = NOT_SUPPORTED)
     public ImportReport updateReports(List<DailyWorkingReportData> reports)
             throws AuthorizationException, InvalidDataException, BusinessRuleException
     {
-        return importReport(groupByContractId(withAssignedOrders(reports)).entrySet().stream()
-            .flatMap(e -> e.getValue().stream().map(r -> doCreateReport(r, true, e.getKey())))
-            .sorted(Comparator.comparing(ImportReport.DayResult::date))
-            .toList());
+        return importDays(() -> daysOf(reports), true);
+    }
+
+    /** The days of the REST API, each on the contract of its employee orders. */
+    private List<DayImport> daysOf(List<DailyWorkingReportData> reports) {
+        return groupByContractId(withAssignedOrders(reports)).entrySet().stream()
+            .flatMap(e -> e.getValue().stream().map(r -> new DayImport(r, e.getKey())))
+            .toList();
+    }
+
+    /**
+     * An import in two steps, each in a transaction of its own and none around both (#1596): first the working day of
+     * every day of the file, then all bookings. The working day is written and committed before the transaction of
+     * the bookings begins, so that their check finds it — under MySQL's {@code REPEATABLE READ} a transaction does not
+     * see what another one commits after its first read, and {@link WorkingdayService#upsertWorkingday} creates a new
+     * working day in a transaction of its own (#1111).
+     *
+     * <p>A booking that fails rolls back every booking of the file; the working days stay as the file has them, as a
+     * new working day did before.
+     *
+     * @param days the days of the file with the contract each goes to, read in the first transaction
+     */
+    private ImportReport importDays(Supplier<List<DayImport>> days, boolean upsert) {
+        var workingDays = requireNonNull(transaction.execute(status -> days.get().stream()
+            .map(day -> new DayWithWorkingDay(day, doCreateWorkingDay(day.report(), contractOf(day.contractId()))))
+            .toList()));
+        return importReport(requireNonNull(transaction.execute(status -> workingDays.stream()
+            .map(day -> doCreateBookings(day, upsert))
+            .toList())));
+    }
+
+    /** A day of the file and the contract it goes to. */
+    private record DayImport(DailyWorkingReportData report, long contractId) {
+    }
+
+    /** A day of the file once its working day is written. */
+    private record DayWithWorkingDay(DayImport day, WorkingDayResult workingDay) {
     }
 
     /** The REST API: an id takes precedence, the signs name the order only without one (#1142). */
@@ -178,15 +217,20 @@ public class DailyWorkingReportService {
             .orElseThrow(() -> new InvalidDataException(TR_EMPLOYEE_ORDER_NOT_FOUND));
     }
 
-    private ImportReport.DayResult doCreateReport(DailyWorkingReportData report, boolean upsert, long contractId)
-            throws AuthorizationException, InvalidDataException, BusinessRuleException
-    {
+    private Employeecontract contractOf(long contractId) {
         var employeecontract = employeecontractDAO.getEmployeecontractById(contractId);
         if(employeecontract == null) {
             throw new AuthorizationException(EC_EMPLOYEE_CONTRACT_NOT_FOUND);
         }
+        return employeecontract;
+    }
 
-        var wdResult = doCreateWorkingDay(report, employeecontract);
+    private ImportReport.DayResult doCreateBookings(DayWithWorkingDay day, boolean upsert)
+            throws AuthorizationException, InvalidDataException, BusinessRuleException
+    {
+        var report = day.day().report();
+        var contractId = day.day().contractId();
+        var wdResult = day.workingDay();
 
         var changes = report.getDailyReports().stream()
             .collect(groupingBy(DailyReportData::getEmployeeorderId))
@@ -213,6 +257,11 @@ public class DailyWorkingReportService {
                 report.getDate(), requireNonNull(employeecontract.getId(), "ID of contract is required")));
 
         boolean created = existingWorkingDay.isEmpty();
+        if (!created && report.getType() == null) {
+            // A line without a type says nothing about a stored day (#1596). Writing it would set start and break
+            // to 00:00 and 0 minutes; a new day is written all the same, it needs a start for its bookings.
+            return WorkingDayResult.UNTOUCHED;
+        }
         var workingDay = existingWorkingDay.orElseGet(() -> {
             var newWorkingDay = new Workingday();
             newWorkingDay.setEmployeecontract(employeecontract);
@@ -248,7 +297,11 @@ public class DailyWorkingReportService {
         return new WorkingDayResult(created, dataChanged, startTime, breakDuration);
     }
 
-    private record WorkingDayResult(boolean created, boolean dataChanged, LocalTime startTime, Duration breakDuration) {}
+    private record WorkingDayResult(boolean created, boolean dataChanged, LocalTime startTime, Duration breakDuration) {
+
+        /** A stored working day the file leaves as it is. */
+        static final WorkingDayResult UNTOUCHED = new WorkingDayResult(false, false, null, null);
+    }
 
     private DayChanges changesOf(LocalDate day, Long employeeOrderId, List<DailyReportData> incomingBookings, boolean upsert, long contractId) {
         var employeeOrder = employeeorderDAO.getEmployeeorderById(employeeOrderId);

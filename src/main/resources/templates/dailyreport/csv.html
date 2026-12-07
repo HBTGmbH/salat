@@ -170,7 +170,9 @@
             <span th:text="#{main.dailyreport.csv.import.title.text}">Import</span>
           </h3>
         </div>
-        <form th:action="@{/dailyreport/csv/import}" method="post" enctype="multipart/form-data">
+        <!--/* data-submit-once (#1596): a second click while the import runs would import the file a second time,
+               and both would create the same working days */-->
+        <form th:action="@{/dailyreport/csv/import}" method="post" enctype="multipart/form-data" data-submit-once>
           <div class="card-body">
             <!--/* The format changed with #1398. Confirmed once, the notice stays away on this device (salat.js,
                    data-notice): it is news for the time after the change, not part of the page, and goes again
