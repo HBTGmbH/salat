@@ -453,6 +453,20 @@ class JiraWorklogSyncServiceTest {
     verify(syncRepository, never()).save(failing);
   }
 
+  /** A rate limit stops the whole sync (#1597): every further worklog would only wait for it once more. */
+  @Test
+  void a_rate_limit_stops_the_sync_instead_of_waiting_for_every_further_worklog() {
+    givenBookings(sum("ALPHA-1", "abc", 90), sum("ALPHA-2", "abc", 60));
+    givenReplicatedTickets("ALPHA-1", "ALPHA-2");
+    givenStoredWorklog("ALPHA-1", DAY, "10101", 30);
+    doThrow(new JiraRateLimitedException(null, new IllegalStateException("429")))
+        .when(worklogClient).update(any(), eq("10101"), any());
+
+    assertThatThrownBy(() -> classUnderTest.sync(config(), CREDENTIALS)).isInstanceOf(JiraRateLimitedException.class);
+
+    verify(worklogClient, never()).create(any(), any());
+  }
+
   @Test
   void a_worklog_somebody_deleted_in_jira_is_written_again() {
     givenBookings(sum("ALPHA-1", "abc", 120));

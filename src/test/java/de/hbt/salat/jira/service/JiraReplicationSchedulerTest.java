@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.util.ReflectionUtils.findField;
 import static org.springframework.util.ReflectionUtils.makeAccessible;
@@ -142,8 +143,8 @@ class JiraReplicationSchedulerTest {
   @Test
   void a_replication_that_is_still_running_is_recorded_as_skipped() {
     when(replicationService.getEnabledReplications()).thenReturn(List.of(config(1L, "Alpha")));
-    when(replicationService.runRecorded(1L, SCHEDULED))
-        .thenThrow(new BusinessRuleException(ErrorCode.JI_REPLICATION_RUN_ALREADY_RUNNING, "01.10.2026 10:15:00"));
+    doThrow(new BusinessRuleException(ErrorCode.JI_REPLICATION_RUN_ALREADY_RUNNING, "01.10.2026 10:15:00"))
+        .when(replicationService).runRecorded(1L, SCHEDULED);
 
     scheduler.runScheduled();
 
@@ -154,8 +155,8 @@ class JiraReplicationSchedulerTest {
   @Test
   void a_replication_whose_scope_is_busy_is_recorded_as_skipped() {
     when(replicationService.getEnabledReplications()).thenReturn(List.of(config(1L, "Alpha")));
-    when(replicationService.runRecorded(1L, SCHEDULED))
-        .thenThrow(new BusinessRuleException(ErrorCode.JI_REPLICATION_RUN_SCOPE_BUSY, "Beta", "01.10.2026 10:15:00"));
+    doThrow(new BusinessRuleException(ErrorCode.JI_REPLICATION_RUN_SCOPE_BUSY, "Beta", "01.10.2026 10:15:00"))
+        .when(replicationService).runRecorded(1L, SCHEDULED);
 
     scheduler.runScheduled();
 
@@ -166,7 +167,7 @@ class JiraReplicationSchedulerTest {
   void a_failing_replication_does_not_hold_up_the_ones_behind_it() {
     // before the run history the first failure ended the whole round
     when(replicationService.getEnabledReplications()).thenReturn(List.of(config(1L, "Alpha"), config(2L, "Beta")));
-    when(replicationService.runRecorded(1L, SCHEDULED)).thenThrow(new RestClientException("connection reset"));
+    doThrow(new RestClientException("connection reset")).when(replicationService).runRecorded(1L, SCHEDULED);
 
     scheduler.runScheduled();
 

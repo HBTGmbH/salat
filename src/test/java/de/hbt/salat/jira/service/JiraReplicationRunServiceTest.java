@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 import static de.hbt.salat.jira.domain.JiraApiFlavor.SERVER;
 import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.FAILED;
+import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.INCOMPLETE;
 import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.RUNNING;
 import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.SKIPPED;
 import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.SUCCEEDED;
@@ -12,6 +13,7 @@ import static de.hbt.salat.jira.domain.JiraReplicationRun.Trigger.MANUAL;
 import static de.hbt.salat.jira.domain.JiraReplicationRun.Trigger.SCHEDULED;
 
 import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -215,6 +217,32 @@ class JiraReplicationRunServiceTest {
     assertThat(runService.getLatestRuns(100, false))
         .extracting(JiraReplicationRun::getId)
         .contains(succeeded.getId(), running.getId());
+  }
+
+  /** Since when a replication did no work (#1597): its latest run that read the tickets, else its first run. */
+  @Test
+  void a_replication_is_idle_since_its_latest_run_that_did_its_work() {
+    assertThat(runService.idleSince(ALPHA)).isEmpty();
+
+    var first = LocalDateTime.of(2026, 11, 20, 8, 15);
+    run(ALPHA, first, SKIPPED);
+    run(ALPHA, first.plusHours(1), FAILED);
+    assertThat(runService.idleSince(ALPHA)).contains(first);
+
+    run(ALPHA, first.plusHours(2), SUCCEEDED);
+    run(ALPHA, first.plusHours(3), INCOMPLETE);
+    run(ALPHA, first.plusHours(4), SKIPPED);
+    assertThat(runService.idleSince(ALPHA)).contains(first.plusHours(3));
+  }
+
+  private void run(long replicationId, LocalDateTime startedAt, JiraReplicationRun.Status status) {
+    runRepository.save(JiraReplicationRun.builder()
+        .replication(configRepository.getReferenceById(replicationId))
+        .startedAt(startedAt)
+        .finishedAt(startedAt.plusMinutes(1))
+        .status(status)
+        .triggeredBy(SCHEDULED)
+        .build());
   }
 
   @Test

@@ -277,6 +277,9 @@ public class JiraWorklogSyncService {
       stored.setLastSynced(DateTimeUtils.now());
       syncRepository.save(stored);
       outcome.updated++;
+    } catch (JiraRateLimitedException ex) {
+      // the whole sync stops, the run decides (#1597) — every further worklog would wait in vain
+      throw ex;
     } catch (Exception ex) {
       outcome.failed(key);
       log.error("Worklog sync of JIRA replication {} failed for issue {} on {}: {}",
@@ -311,6 +314,8 @@ public class JiraWorklogSyncService {
       }
       syncRepository.delete(stored);
       outcome.deleted++;
+    } catch (JiraRateLimitedException ex) {
+      throw ex;
     } catch (Exception ex) {
       outcome.failed(key);
       log.error("Worklog sync of JIRA replication {} could not delete the worklog of issue {} "

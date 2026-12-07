@@ -86,11 +86,11 @@ public class JiraCloudSearchClient extends AbstractJiraSearchClient {
 
       JiraCloudSearchResponse response;
       try {
-        response = client.post().uri(url)
+        response = rateLimited(() -> client.post().uri(url)
             .contentType(MediaType.APPLICATION_JSON)
             .body(body)
             .retrieve()
-            .body(JiraCloudSearchResponse.class);
+            .body(JiraCloudSearchResponse.class));
       } catch (RestClientException ex) {
         log.error("JIRA cloud search failed: baseUrl={}, pageToken={}, maxResults={}, jqlSnippet={}",
             request.baseUrl(), nextPageToken, request.pageSize(), abbreviate(request.jql(), 120), ex);

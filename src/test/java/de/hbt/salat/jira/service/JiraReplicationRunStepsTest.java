@@ -22,6 +22,11 @@ import static de.hbt.salat.jira.domain.JiraReplicationRun.Status.SUCCEEDED;
 import static de.hbt.salat.jira.domain.JiraReplicationRunStep.Step.READ_TICKETS;
 import static de.hbt.salat.jira.domain.JiraReplicationRunStep.Step.WRITE_WORKLOGS;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -29,6 +34,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
@@ -41,6 +47,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.web.client.RestClientException;
@@ -49,6 +56,7 @@ import de.hbt.salat.common.domain.AuditedEntity;
 import de.hbt.salat.common.exception.BusinessRuleException;
 import de.hbt.salat.common.exception.ErrorCode;
 import de.hbt.salat.common.test.FixedClock;
+import de.hbt.salat.common.util.DateTimeUtils;
 import de.hbt.salat.jira.configuration.JiraSwitch;
 import de.hbt.salat.jira.domain.JiraReplicationConfig;
 import de.hbt.salat.jira.domain.JiraReplicationRunStep;
@@ -70,6 +78,9 @@ class JiraReplicationRunStepsTest {
   private static final long RUN_ID = 77L;
   private static final long REPLICATION_ID = 1L;
   private static final JiraCredentials CREDENTIALS = JiraCredentials.basic("mockUser", "mockPassword");
+  private static final Logger SERVICE_LOGGER = (Logger) LoggerFactory.getLogger(JiraReplicationService.class);
+
+  private final ListAppender<ILoggingEvent> log = new ListAppender<>();
 
   @Mock
   private JiraSearchClients searchClients;
@@ -336,6 +347,93 @@ class JiraReplicationRunStepsTest {
 
     verify(worklogSyncService).sync(config, CREDENTIALS);
     verify(runService).finishRun(RUN_ID, SUCCEEDED, "1 Tickets geholt, 1 geschrieben.");
+  }
+
+  /** A rate limit of JIRA is a state of the other side (#1597): the run is skipped, one WARN, no stacktrace. */
+  @Test
+  void a_rate_limit_skips_the_run_with_one_warning_and_keeps_the_watermark() {
+    var log = captureLog();
+    var watermark = LocalDateTime.of(2026, 6, 1, 8, 0);
+    config.setLastMaxUpdated(watermark);
+    when(searchClient.search(any())).thenThrow(rateLimited(Duration.ofSeconds(60)));
+    when(runService.idleSince(REPLICATION_ID)).thenReturn(Optional.of(DateTimeUtils.now().minusHours(1)));
+
+    replicationService.continueRun(RUN_ID, REPLICATION_ID);
+
+    var message = "Übersprungen: JIRA begrenzt gerade die Anfragen (HTTP 429, Retry-After 60 s). "
+        + "Der nächste Lauf holt die Änderungen nach.";
+    verify(runService).finishRun(RUN_ID, SKIPPED, message);
+    var step = theOnlyStep();
+    assertThat(step.getStep()).isEqualTo(READ_TICKETS);
+    assertThat(step.getStatus()).isEqualTo(SKIPPED);
+    assertThat(step.getMessage()).isEqualTo(message);
+    verify(configRepo, never()).save(any());
+    assertThat(config.getLastMaxUpdated()).isEqualTo(watermark);
+    assertThat(log.list).filteredOn(event -> event.getLevel().isGreaterOrEqual(Level.WARN)).singleElement()
+        .satisfies(event -> {
+      assertThat(event.getLevel()).isEqualTo(Level.WARN);
+      assertThat(event.getThrowableProxy()).isNull();
+    });
+  }
+
+  @Test
+  void a_replication_that_has_never_run_is_skipped_too() {
+    when(searchClient.search(any())).thenThrow(rateLimited(null));
+    when(runService.idleSince(REPLICATION_ID)).thenReturn(Optional.empty());
+
+    replicationService.continueRun(RUN_ID, REPLICATION_ID);
+
+    verify(runService).finishRun(RUN_ID, SKIPPED,
+        "Übersprungen: JIRA begrenzt gerade die Anfragen (HTTP 429). Der nächste Lauf holt die Änderungen nach.");
+  }
+
+  /** Rate-limited for longer than the tolerance, the run fails, so that it does not go unnoticed (#1597). */
+  @Test
+  void a_rate_limit_after_more_than_six_hours_without_work_fails_the_run_with_an_error() {
+    var log = captureLog();
+    when(searchClient.search(any())).thenThrow(rateLimited(Duration.ofSeconds(60)));
+    var idleSince = DateTimeUtils.now().minus(JiraReplicationService.RATE_LIMIT_TOLERANCE).minusMinutes(1);
+    when(runService.idleSince(REPLICATION_ID)).thenReturn(Optional.of(idleSince));
+
+    replicationService.continueRun(RUN_ID, REPLICATION_ID);
+
+    verify(runService).finishRun(RUN_ID, FAILED, "Abgebrochen: JIRA begrenzt die Anfragen (HTTP 429), seit "
+        + idleSince.format(JiraReplicationRunService.STARTED_AT_FORMAT) + " hat kein Lauf mehr Tickets gelesen.");
+    assertThat(log.list).filteredOn(event -> event.getLevel().isGreaterOrEqual(Level.WARN)).singleElement()
+        .satisfies(event -> {
+      assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+      assertThat(event.getThrowableProxy()).isNull();
+    });
+  }
+
+  @Test
+  void a_rate_limited_worklog_sync_is_a_skipped_step_and_the_run_ends_as_its_tickets_went() {
+    config.setWorklogSyncEnabled(true);
+    when(searchClient.search(any())).thenReturn(List.<JiraIssue>of().iterator());
+    when(worklogSyncService.sync(config, CREDENTIALS)).thenThrow(rateLimited(null));
+
+    replicationService.continueRun(RUN_ID, REPLICATION_ID);
+
+    var worklogs = steps().get(1);
+    assertThat(worklogs.getStep()).isEqualTo(WRITE_WORKLOGS);
+    assertThat(worklogs.getStatus()).isEqualTo(SKIPPED);
+    assertThat(worklogs.getMessage()).startsWith("Übersprungen: JIRA begrenzt gerade die Anfragen (HTTP 429).");
+    verify(runService).finishRun(RUN_ID, SUCCEEDED, "0 Tickets geholt, 0 geschrieben.");
+  }
+
+  private static JiraRateLimitedException rateLimited(Duration retryAfter) {
+    return new JiraRateLimitedException(retryAfter, new RestClientException("429 Too Many Requests"));
+  }
+
+  private ListAppender<ILoggingEvent> captureLog() {
+    log.start();
+    SERVICE_LOGGER.addAppender(log);
+    return log;
+  }
+
+  @AfterEach
+  void releaseLog() {
+    SERVICE_LOGGER.detachAppender(log);
   }
 
   private JiraReplicationRunStep theOnlyStep() {
