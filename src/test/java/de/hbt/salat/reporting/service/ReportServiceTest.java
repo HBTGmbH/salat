@@ -412,6 +412,17 @@ public class ReportServiceTest {
             assertThat(e.getMessages()).anySatisfy(m -> assertThat(m.getErrorCode()).isEqualTo(RP_REPORT_EXECUTION_FAILED)));
   }
 
+  /** The API names what the database said about the SQL, as the result view does (#1598). */
+  @Test
+  public void sql_failing_in_the_database_is_named_in_the_checked_execution() {
+    loginAsManager("test");
+    var reportDefinition = reportService.create("test", "select * from no_such_table", null);
+
+    assertThatThrownBy(() -> reportService.executeChecked(reportDefinition, List.of()))
+        .isInstanceOfSatisfying(ReportExecutionFailedException.class, e ->
+            assertThat(e.getSqlError()).containsIgnoringCase("no_such_table"));
+  }
+
   /** The command palette finds a report by every word of its name, never by its SQL (#1232). */
   @Test
   public void the_palette_finds_a_report_by_the_words_of_its_name_not_by_its_sql() {

@@ -107,7 +107,8 @@ public class ReportRestEndpoint {
           @ApiResponse(responseCode = "401", description = "Nicht authentifiziert"),
           @ApiResponse(responseCode = "403", description = "Keine Berechtigung, diesen Report auszuführen"),
           @ApiResponse(responseCode = "404", description = "Kein Report mit dieser Id"),
-          @ApiResponse(responseCode = "500", description = "Das SQL des Reports konnte nicht ausgeführt werden")
+          @ApiResponse(responseCode = "422", description = "Das SQL des Reports scheitert in der Datenbank; `sqlError` nennt den Grund"),
+          @ApiResponse(responseCode = "500", description = "Unerwarteter Fehler der Anwendung")
       })
   public ResponseEntity<ReportData> execute(
       @RequestParam(name = REPORT_ID_PARAMETER, required = false)

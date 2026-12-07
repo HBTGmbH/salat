@@ -4,7 +4,6 @@ import static de.hbt.salat.auth.domain.AccessLevel.DELETE;
 import static de.hbt.salat.auth.domain.AccessLevel.EXECUTE;
 import static de.hbt.salat.auth.domain.AccessLevel.WRITE;
 import static de.hbt.salat.common.exception.ErrorCode.AA_NOT_ATHORIZED;
-import static de.hbt.salat.common.exception.ErrorCode.RP_REPORT_EXECUTION_FAILED;
 import static de.hbt.salat.common.exception.ErrorCode.RP_REPORT_ID_NOT_FOUND;
 import static de.hbt.salat.common.exception.ErrorCode.RP_GROUP_NOT_FOUND;
 import static de.hbt.salat.common.exception.ErrorCode.RP_REPORT_PARAMETERS_MISSING;
@@ -33,7 +32,6 @@ import de.hbt.salat.auth.domain.Authorized;
 import de.hbt.salat.auth.domain.AuthorizedUser;
 import de.hbt.salat.common.event.SignsRenamedEvent;
 import de.hbt.salat.common.exception.AuthorizationException;
-import de.hbt.salat.common.exception.BusinessRuleException;
 import de.hbt.salat.common.exception.InvalidDataException;
 import de.hbt.salat.common.palette.PaletteQuery;
 import de.hbt.salat.common.util.DateUtils;
@@ -234,9 +232,9 @@ public class ReportService {
     var result = execute(reportDefinition.getId(), parameters);
     if (result.isError()) {
       var errorInfo = result.getErrorInfo();
-      log.warn("Report {} could not be executed: {}", reportDefinition.getName(),
-          errorInfo != null ? errorInfo.getErrorMessage() : null);
-      throw new BusinessRuleException(RP_REPORT_EXECUTION_FAILED, reportDefinition.getName());
+      var sqlError = errorInfo != null ? errorInfo.getErrorMessage() : null;
+      log.warn("Report {} could not be executed: {}", reportDefinition.getName(), sqlError);
+      throw new ReportExecutionFailedException(reportDefinition.getName(), sqlError);
     }
     return result;
   }
