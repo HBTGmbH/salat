@@ -31,6 +31,7 @@ import de.hbt.salat.reporting.domain.ReportResult;
 import de.hbt.salat.reporting.domain.ReportResultColumnHeader;
 import de.hbt.salat.reporting.domain.ReportResultColumnValue;
 import de.hbt.salat.reporting.domain.ReportResultRow;
+import de.hbt.salat.reporting.service.ReportExecutionFailedException;
 import de.hbt.salat.reporting.service.ReportService;
 
 /**
@@ -138,6 +139,22 @@ class ReportRestEndpointNegotiationTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.title").value("RP-0003"))
         .andExpect(jsonPath("$.arguments[0]").value("jahr, monat"));
+  }
+
+  /** A report whose SQL fails in the database is a 422 naming the database's message, on both paths (#1598). */
+  @Test
+  void aReportWhoseSqlFailsIsUnprocessableAndSaysWhy() throws Exception {
+    when(reportService.executeChecked(any(), any()))
+        .thenThrow(new ReportExecutionFailedException("Stunden", "Table \"NO_SUCH_TABLE\" not found"));
+
+    for (var path : List.of("/api/reports/execute", "/rest/reports/execute")) {
+      mockMvc.perform(get(path).param("reportId", "42").header(ACCEPT, "application/json"))
+          .andExpect(status().isUnprocessableContent())
+          .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+          .andExpect(jsonPath("$.title").value("RP-0005"))
+          .andExpect(jsonPath("$.arguments[0]").value("Stunden"))
+          .andExpect(jsonPath("$.sqlError").value("Table \"NO_SUCH_TABLE\" not found"));
+    }
   }
 
   @Test
