@@ -212,3 +212,22 @@ eine Sammelabfrage für Aufträge, Unteraufträge und aktive Pläne:
 Die sechs Statements der Auslastung bleiben dieselben, ob 6, 42 oder 48 Pläne auf der Seite stehen.
 Die reine SQL-Zeit lag schon vorher nur bei rund 220 ms: auch hier kostete nicht die Datenbank,
 sondern die Zahl der Roundtrips und das Aufbauen der Entitäten.
+
+## 11. Was jede Zeile einer Liste referenziert, bekommt `@BatchSize`
+
+**Regel:** Eine Entity, auf die viele Zeilen einer Ergebnisliste über ein EAGER-`@ManyToOne` mit
+`@Fetch(FetchMode.SELECT)` zeigen, trägt `@BatchSize` an der Klasse. Hibernate lädt die
+referenzierten Zeilen dann gesammelt mit `in (…)`, statt ein Select je verschiedenem Ziel zu
+schicken, und zwar für jede Abfrage auf die referenzierende Entity, ohne dass sich eine davon ändert.
+Wo eine Abfrage nur Werte braucht, bleibt die Projektion (Abschnitt 10) der bessere Weg.
+
+Gemessener Fall (#1617): `Timereport.referenceday`. „Neue Buchung“ las für die Vorschläge
+„Letzte Buchungen“ alle Buchungen des Vertrags auf dem Unterauftrag und lud ihre Tage einzeln.
+Lokal gegen den Abzug, je Person:
+
+| Seite | Statements vorher | nachher |
+|---|---|---|
+| Neue Buchung | 81 – 1.378 | 74 – 84 |
+| Dashboard | 76 – 127 | 72 – 104 |
+
+Im Betrieb kostet jedes Statement den Weg zur Datenbank. Der wiegt dort schwerer als lokal (#1599).

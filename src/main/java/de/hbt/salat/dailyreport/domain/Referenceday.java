@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.jspecify.annotations.Nullable;
@@ -30,12 +31,16 @@ import de.hbt.salat.common.util.DateUtils;
  *   <li>{@code workingday}: a weekday that is no holiday.</li>
  *   <li>{@code dow}: the English short name of the weekday ({@code Mon} … {@code Sun}).</li>
  * </ul>
+ *
+ * <p>Every booking refers to its day, and a list of bookings reads the days of all of them. {@link BatchSize} has
+ * Hibernate fetch those days a hundred at a time instead of one per day (#1617).
  */
 @Getter
 @Setter
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(name = "uk_referenceday_refdate", columnNames = "refdate"))
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@BatchSize(size = 100)
 public class Referenceday extends AuditedEntity implements Serializable {
 
     private static final long serialVersionUID = 1L;
