@@ -39,7 +39,7 @@
     <webjars-jquery.version>4.1.0</webjars-jquery.version>
     <webjars-locator-lite.version>1.1.5</webjars-locator-lite.version>
     <webjars-tabler-io-core.version>1.7.5</webjars-tabler-io-core.version>
-    <webjars-tabler-io-icons.version>3.50.0</webjars-tabler-io-icons.version>
+    <webjars-tabler-io-icons.version>3.55.0</webjars-tabler-io-icons.version>
     <webjars-htmx.version>4.0.2</webjars-htmx.version>
     <webjars-tomselect.version>2.7.0</webjars-tomselect.version>
     <webjars-sortablejs.version>1.15.7</webjars-sortablejs.version>
