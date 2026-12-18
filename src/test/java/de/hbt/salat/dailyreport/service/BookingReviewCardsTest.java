@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
@@ -105,7 +106,7 @@ class BookingReviewCardsTest {
 
       assertThat(card.definition()).isEqualTo(WORD_OF_YEAR);
       assertThat(card.headlineArgs()).containsExactly("Review");
-      assertThat(card.textArgs()).containsExactly(4L, 36);
+      assertThat(card.textArgs()).containsExactly(4L, 36, "Deployment", 10);
       assertThat(card.items()).extracting(ReviewCard.Item::label, ReviewCard.Item::detail)
           .containsExactly(tuple("„Review: Deployment der neuen Version“", "04.02.2026 · ABC-12 - Auftrag ABC-12"));
     }
@@ -119,13 +120,17 @@ class BookingReviewCardsTest {
   }
 
   @Test
-  void tickets_counts_distinct_references_and_names_the_most_frequent() {
-    var card = BookingReviewCards.tickets(List.of("ABC-12", "ABC-13", "ABC-12", "DEF-1")).orElseThrow();
+  void tickets_counts_distinct_references_and_lists_the_most_frequent_with_their_titles() {
+    var titles = Map.of("ABC-12", "Login repariert", "DEF-1", "Release vorbereiten");
+
+    var card = BookingReviewCards.tickets(List.of("abc-12", "ABC-13", "abc-12", "DEF-1"), titles).orElseThrow();
 
     assertThat(card.definition()).isEqualTo(TICKETS);
     assertThat(card.headlineArgs()).containsExactly(3);
-    assertThat(card.textArgs()).containsExactly("ABC-12", 2L);
-    assertThat(BookingReviewCards.tickets(List.of())).isEmpty();
+    assertThat(card.items()).extracting(ReviewCard.Item::label, ReviewCard.Item::detail, ReviewCard.Item::value)
+        .containsExactly(tuple("abc-12", "Login repariert", "2"), tuple("ABC-13", null, "1"),
+            tuple("DEF-1", "Release vorbereiten", "1"));
+    assertThat(BookingReviewCards.tickets(List.of(), titles)).isEmpty();
   }
 
   @Nested
