@@ -104,3 +104,20 @@ selbst steht in `AGENTS.md`.
   nachmessbar, aber nichts erzwingt ihn automatisch — die Prüfung hängt am Review.
 * Neutral: Drei Literale bleiben und sind benannt: der Mischpartner `#fff` in `::selection`, die
   Schattenwerte der Matrix und `1px solid black` im reinen Druck-Stylesheet.
+
+## Nachtrag 2026-12-18 (#1632, Tabler 1.8)
+
+Tabler 1.8 liefert selbst, was diese Entscheidung bis dahin in `salat.css` nachgebaut hat: eigene
+Texttöne (`--tblr-*-text`), berechnete Vordergrundfarben für Buttons (`--tblr-*-fg`) und Tönungen
+mit lesbarer Schrift. Gemessen ohne jede Korrektur trägt es den Maßstab in beiden Modi, mit einer
+Ausnahme (`.text-body-tertiary`). Die Korrekturen für `text-*`, `bg-*-lt`, Buttons, Outline-Varianten
+und `.text-muted` sind deshalb gestrichen; die Option **F** (normale Textfarbe auf getönten Flächen)
+ist damit aufgehoben, getönte Flächen tragen wieder Tablers farbige Schrift. Der Maßstab selbst (A)
+und „gemessen, nicht geschätzt“ gelten unverändert.
+
+Geblieben sind drei Dinge, die Designentscheidungen sind und keine Kontrastkorrekturen: das satte
+Gelb `#ffcc00` (mit dunkler Schrift auf `btn-warning` und dem abgedunkelten Ton im Warn-Alert), die
+voll gefüllten Badges (#1039) und der Balken von „heute“. Dazu die eine Korrektur der Fußzeile. Die
+Consequence „`salat.css` korrigiert Tabler an mehreren Stellen“ fällt damit weitgehend weg; was ein
+Tabler-Upgrade künftig gegenprüfen muss, steht in
+[`docs/ui-style-guide.md` §7.1, Stand seit Tabler 1.8](../ui-style-guide.md).

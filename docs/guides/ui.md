@@ -181,7 +181,9 @@ Sekundärtext. Die Sidebar ist immer dunkel (`data-bs-theme="dark"`) — Textfar
 hellen Modus gegen `#262626` zu prüfen.
 
 Werte werden **gemessen, nicht geschätzt**; Verfahren, Messtabellen und die Korrekturen in
-`salat.css` stehen im Style Guide. Fallstricke, die eine naive Prüfung verfehlt:
+`salat.css` stehen im Style Guide. Seit Tabler 1.8 (#1632) trägt Tabler den Maßstab von selbst;
+`salat.css` korrigiert nur noch das Gelb, die gefüllten Badges und die Fußzeile — ein neuer Farbton
+aus Tablers Palette braucht keinen eigenen Eintrag mehr. Fallstricke, die eine naive Prüfung verfehlt:
 
 - Chrome gibt `color-mix()` als `color(srgb …)` zurück — ohne Auflösung über ein Canvas liefert die
   Auswertung Unsinn.

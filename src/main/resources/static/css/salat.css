@@ -126,135 +126,31 @@
 }
 
 /* ===== Textkontrast: WCAG AA (4,5:1) fuer jeden Text =====
-   Alle Werte in diesem Block sind im Browser gegen die echten Tabler-Stylesheets gemessen, nicht
-   geschaetzt; das Verfahren und die Messtabellen stehen in docs/ui-style-guide.md (#1022).
-   Massgeblich ist je Modus der unguenstigste Untergrund: hell die Seitenflaeche (#fafafa),
-   dunkel die Karte (#262626). Die Sidebar traegt data-bs-theme="dark" und ist damit immer
-   dunkel: wo eine Regel ueber ein modusabhaengiges --tblr-* aufloest, gilt in ihr automatisch die
-   dunkle Variante, auch im hellen Modus; wo sie je Modus getrennt steht, greift der
-   Nachfahrenselektor. */
+   Massstab und Verfahren stehen in ADR-0025 und im Style Guide, Abschnitt 7.1. Bis Tabler 1.7 hielt
+   diese Datei dafuer rund 400 Zeilen eigener Mischungen fuer text-*, getoente Flaechen, Buttons und
+   Outline-Varianten. Tabler 1.8 bringt eigene Texttoene (--tblr-*-text), berechnete Vordergrundfarben
+   fuer gefuellte Buttons und lesbare Toenungen mit; gemessen traegt es ohne jede Korrektur ueber
+   4,5:1 - in beiden Modi, auf Seitenflaeche, Karte, Tabellenzeilen und in der Sidebar, Hover
+   eingeschlossen (#1632). Geblieben sind drei Dinge, die keine Kontrast-, sondern
+   Designentscheidungen sind, und ein einziger Durchfaller:
+   - das satte Gelb (oben) mit den Folgen fuer Warn-Alert und btn-warning,
+   - die gefuellten Badges (#1039),
+   - der Balken und der Hover von "heute",
+   - die Versionszeile im Fuss (.text-body-tertiary), die Tabler zu blass setzt. */
 
-/* .text-muted zeigt in Tabler auf --tblr-muted (#737373, eine Themefarbe) statt auf ein
-   modusabhaengiges Token. Der Wert ist deshalb in beiden Farbmodi derselbe und wird fuer Dunkel nie
-   neu gesetzt: hell 4,74:1, dunkel nur 3,19:1. --tblr-muted global umzubiegen scheidet aus, die
-   Variable haengt an 42 weiteren Stellen im Tabler-CSS. Stattdessen zeigt die Klasse hier auf
-   --tblr-secondary, das den Moduswechsel mitmacht: hell bleibt es bei #737373 und 4,74:1 auf der
-   Karte (4,54:1 auf der Seitenflaeche), dunkel wird daraus #a3a3a3 und 6,00:1. Damit sind
-   .text-muted und .text-secondary deckungsgleich - was der Style Guide ohnehin als ihre gemeinsame
-   Bedeutung beschreibt. */
-.text-muted {
-  color: var(--tblr-secondary) !important;
-}
-
-/* Dasselbe fuer die Fussleiste: --tblr-tertiary-color ist mit 50% Deckung gemischt und erreichte
-   unter Tabler 1.5 hell nur 1,99:1 - der schlechteste Wert im ganzen Satz. --tblr-secondary-color
-   hinter .text-body-secondary ist mit 75% gemischt und kam hell auf 3,00:1. Beide landen damit auf
-   demselben Ton wie .text-muted und .text-secondary: hell 4,74:1, dunkel 6,00:1. */
-.text-body-secondary,
+/* Die Fussleiste: Tablers --tblr-tertiary-color erreicht hell 3,06:1 und dunkel 4,42:1 (Tabler 1.8).
+   Sie landet auf dem Ton von .text-body-secondary, der ueberall traegt: hell 6,79:1 auf der Karte,
+   dunkel 6,00:1. */
 .text-body-tertiary {
-  color: var(--tblr-secondary) !important;
+  color: var(--tblr-secondary-color) !important;
 }
 
-/* Dasselbe fuer die Beschriftung inaktiver Reiter: Tabler setzt --tblr-nav-link-color an .nav auf
-   --tblr-gray-500 (#737373), in beiden Modi gleich - dunkel auf der Karte nur 3,19:1. Umgebogen
-   wird es nur fuer .nav-tabs; die Navigation der Sidebar setzt ihre Farbe ueber .navbar selbst.
-   Hell bleibt es beim selben Ton und 4,54:1, dunkel wird daraus #a3a3a3 und 6,00:1 (#1297). */
-.nav-tabs {
-  --tblr-nav-link-color: var(--tblr-secondary);
-}
-
-/* Die semantischen Textfarben treffen den vollen Farbton und liegen damit je nach Modus zu hell
-   oder zu dunkel. Gemischt wird deshalb - aber gegen Schwarz und Weiss, nicht gegen
-   --tblr-body-color (#1043).
-   Zwei Gruende. Erstens der Farbton: --tblr-body-color war im hellen Modus #374151, ein Blaugrau
-   (seit Tabler 1.6 das neutrale #404040).
-   Die Mischung dagegen dunkelt nicht nur ab, sie entsaettigt und zieht ins Blau - aus dem Ocker
-   von warning wurde als Text ein Graubraun (#836731), waehrend dieselbe Farbe als Badge ein
-   gesaettigtes Ocker ist (#935f00). Schwarz und Weiss dunkeln bzw. hellen nur auf und lassen den
-   Farbton stehen.
-   Zweitens der Anteil: eine Mischung gegen --tblr-body-color dreht sich mit dem Modus von selbst,
-   und genau deshalb musste ein Anteil fuer beide Modi taugen - jeder Ton war am schlechteren Modus
-   festgemacht. danger hing an Dunkel (4,80:1) und war hell auf 65% gedeckelt, warning umgekehrt an
-   Hell (5,09:1) und dunkel auf 40%. Je Modus eine eigene Regel laesst jeden Ton an seine eigene
-   Grenze gehen: dunkel tragen success, warning, azure und orange jetzt die volle Farbe.
-   Im hellen Modus ist der Anteil derselbe wie bei der Badge-Fuellung weiter unten, der Text traegt
-   dort also genau den Ton der Badge. Das ist keine Koinzidenz, sondern rechnet sich: wer weisse
-   Schrift auf einem Ton mit 4,8:1 haelt, hat einen Ton um 0,17 relativer Leuchtdichte - und der
-   ergibt auf der Seitenflaeche wieder rund 4,6:1. Die beiden Bloecke gehoeren damit zusammen: wer
-   hier einen Anteil aendert, aendert den der Badge mit. Ausgenommen ist Gelb: seine Badge traegt
-   dunkle Schrift auf voller Farbe und ist damit aus der Rechnung heraus (siehe dort).
-   Rot faellt dunkel aus dem Mischschema heraus und steht in einer eigenen Regel weiter unten.
-   Der Dunkelmodus-Zweig steht in :where(), traegt also keine eigene Spezifitaet. Sonst schluege er
-   die bg-*-lt-Regel darunter, und die Fehlerzellen der Matrix (bg-danger-lt text-danger) und die
-   Avatare (bg-azure-lt text-azure) bekaemen den Farbton auf der Toenung zurueck - dort, wo #1022
-   nur 4,45:1 bis 4,51:1 gemessen hat. Mit :where() entscheidet weiter die Reihenfolge.
-   Alle Werte gemessen, hell gegen die Seitenflaeche, dunkel gegen die Karte; ein neuer Farbton
-   braucht hier einen eigenen, gemessenen Eintrag. */
-.text-primary,
-.text-blue {
-  color: var(--tblr-primary) !important; /* hell 4,79:1 - volle Farbe */
-}
-
-.text-danger,
-.text-red {
-  color: color-mix(in srgb, var(--tblr-danger) 95%, var(--tblr-black)) !important; /* hell 4,88:1 */
-}
-
-.text-success,
-.text-green {
-  color: color-mix(in srgb, var(--tblr-success) 70%, var(--tblr-black)) !important; /* hell 4,98:1 */
-}
-
-/* Gelb ist der Ton, der hier am meisten verliert, und das laesst sich nicht beheben: ein Text, der
-   auf der hellen Seitenflaeche 4,5:1 traegt, muss unter eine relative Leuchtdichte von 0,17 - und
-   ein Gelb ist dort ein Braun, bei jeder Saettigung. Das volle #ffcc00 traegt hell 1,45:1. Der
-   Anteil ist mit dem satteren Gelb von 60% auf 53% gesunken, weil der neue Ton heller ist. */
-.text-warning,
-.text-yellow {
-  color: color-mix(in srgb, var(--tblr-warning) 53%, var(--tblr-black)) !important; /* hell 4,82:1 */
-}
-
-/* Derselbe Fall eine Ebene hoeher: Tablers Warnhinweis setzt --tblr-alert-variant-color auf
-   --tblr-warning und faerbt damit Schrift, Flaeche und Rahmen zugleich. Die Flaeche ist eine
-   16%-Toenung und bleibt richtig; die Schrift traegt auf ihr gemessene 1,46:1 und ist nicht zu
-   lesen. Ueberschrieben wird deshalb nur --tblr-alert-color, also die Schrift - mit demselben
-   abgedunkelten Ton wie .text-warning, waehrend die Toenung ihr Gelb behaelt. Dunkel traegt die
-   volle Farbe schon 8,46:1 und bleibt stehen. */
+/* Tablers Warnhinweis setzt --tblr-alert-variant-color auf --tblr-warning und faerbt damit Schrift,
+   Flaeche und Rahmen zugleich. Mit unserem Gelb traegt die Schrift auf der Toenung nur 1,46:1.
+   Ueberschrieben wird deshalb nur die Schrift - mit demselben abgedunkelten Ton, den Tabler fuer
+   text-warning aus dem Token ableitet (--tblr-warning-text), waehrend die Toenung ihr Gelb behaelt. */
 .alert-warning {
-  --tblr-alert-color: color-mix(in srgb, var(--tblr-warning) 53%, var(--tblr-black)); /* hell 4,87:1 */
-}
-
-:where([data-bs-theme="dark"]) .alert-warning {
-  --tblr-alert-color: var(--tblr-warning); /* dunkel 8,46:1 - volle Farbe */
-}
-
-/* --tblr-info traegt denselben Wert wie --tblr-azure und teilt deshalb den Anteil. */
-.text-azure,
-.text-info {
-  color: color-mix(in srgb, var(--tblr-azure) 75%, var(--tblr-black)) !important; /* hell 4,84:1 */
-}
-
-.text-teal {
-  color: color-mix(in srgb, var(--tblr-teal) 75%, var(--tblr-black)) !important; /* hell 4,98:1 */
-}
-
-.text-orange {
-  color: color-mix(in srgb, var(--tblr-orange) 75%, var(--tblr-black)) !important; /* hell 4,88:1 */
-}
-
-.text-purple {
-  color: var(--tblr-purple) !important; /* hell 4,64:1 - volle Farbe */
-}
-
-.text-indigo {
-  color: var(--tblr-indigo) !important; /* hell 4,77:1 - volle Farbe */
-}
-
-/* Dunkel wird in die andere Richtung gemischt. Die Sidebar traegt data-bs-theme="dark" und ist
-   damit auch im hellen Modus dunkel - der Nachfahrenselektor greift dort von selbst. */
-:where([data-bs-theme="dark"]) .text-primary,
-:where([data-bs-theme="dark"]) .text-blue {
-  color: color-mix(in srgb, var(--tblr-primary) 70%, var(--tblr-white)) !important; /* dunkel 5,07:1 */
+  --tblr-alert-color: var(--tblr-warning-text);
 }
 
 /* Heute: Balken an beiden Enden des Tages in Einzel- und Matrixuebersicht. Dunkel dieselbe
@@ -286,105 +182,27 @@
   --salat-day-hover-color: color-mix(in srgb, var(--tblr-primary) 50%, var(--tblr-white)); /* dunkel 4,75 / 6,08 / 5,50:1 */
 }
 
-/* Rot geht dunkel nicht ueber die Beimischung von Weiss: die hellt zwar auf, nimmt dem Ton dabei
-   aber die Saettigung - #e27474 stand neben der Badge desselben Namens wie ein ausgeblichenes Rot.
-   Aufhellen muss es trotzdem, --tblr-danger selbst traegt auf der Karte nur 3,25:1.
-   Beides zugleich geht nur ueber den Rand des sRGB-Raums: in oklch wird die Helligkeit gesetzt und
-   die Buntheit hoeher angegeben, als der Farbraum sie an dieser Stelle hergibt - der Browser bildet
-   auf den Rand ab und liefert damit das saettigste Rot, das bei dieser Helligkeit ueberhaupt
-   moeglich ist. Der Farbton bleibt der des Tokens (from ... h), nur Helligkeit und Buntheit werden
-   gesetzt; 0,70 ist der Wert, bei dem der Rand noch 4,5:1 traegt. */
-:where([data-bs-theme="dark"]) .text-danger,
-:where([data-bs-theme="dark"]) .text-red {
-  color: oklch(from var(--tblr-danger) 0.7 0.2 h) !important; /* dunkel 5,07:1 */
-}
-
-:where([data-bs-theme="dark"]) .text-success,
-:where([data-bs-theme="dark"]) .text-green {
-  color: var(--tblr-success) !important; /* dunkel 5,51:1 - volle Farbe */
-}
-
-:where([data-bs-theme="dark"]) .text-warning,
-:where([data-bs-theme="dark"]) .text-yellow {
-  color: var(--tblr-warning) !important; /* dunkel 10,01:1 - volle Farbe */
-}
-
-:where([data-bs-theme="dark"]) .text-azure,
-:where([data-bs-theme="dark"]) .text-info {
-  color: var(--tblr-azure) !important; /* dunkel 4,95:1 - volle Farbe */
-}
-
-:where([data-bs-theme="dark"]) .text-teal {
-  color: color-mix(in srgb, var(--tblr-teal) 95%, var(--tblr-white)) !important; /* dunkel 5,11:1 */
-}
-
-:where([data-bs-theme="dark"]) .text-orange {
-  color: var(--tblr-orange) !important; /* dunkel 4,97:1 - volle Farbe */
-}
-
-:where([data-bs-theme="dark"]) .text-purple {
-  color: color-mix(in srgb, var(--tblr-purple) 70%, var(--tblr-white)) !important; /* dunkel 5,11:1 */
-}
-
-:where([data-bs-theme="dark"]) .text-indigo {
-  color: color-mix(in srgb, var(--tblr-indigo) 70%, var(--tblr-white)) !important; /* dunkel 5,21:1 */
-}
-
-/* Getoente Flaechen: bg-*-lt setzt in Tabler nicht nur den Hintergrund, sondern auch den Text auf
-   den vollen Farbton. Auf der 10%-Toenung erreichte der unter Tabler 1.5 nirgends 4,5:1 - hell
-   keine einzige der 18 Toenungen (1,97:1 bis 4,35:1), dunkel fuenf von 18. Die Toenung bleibt
-   Bedeutungstraegerin, der Text bekommt die normale Textfarbe und liegt damit in beiden Modi ueber
-   8,5:1.
-   Die Regel gilt fuer jede getoente Flaeche, nicht nur fuer Badges: dieselbe Klasse traegt die
-   Wochenend- und Feiertagsspalten der Matrix, die Fehlerzellen, die Kacheln des Dashboards und die
-   Avatare.
-   Sie steht bewusst NACH den text-*-Regeln oben: eine getoente Flaeche traegt oft zusaetzlich das
-   passende Utility (bg-danger-lt text-danger), beide Selektoren sind gleich spezifisch und beide
-   !important - dann entscheidet die Reihenfolge. Der gemischte Farbton kaeme auf der Toenung
-   dunkel nur auf 4,45:1 bis 4,51:1 und traegt neben ihr keine eigene Aussage.
-   Die Liste ist ausgeschrieben statt ueber [class*="-lt"] gefasst: so ist nachlesbar, welche
-   Toenungen gemeint sind, und keine fremde Klasse auf -lt geraet versehentlich hinein. */
-.bg-primary-lt,
-.bg-secondary-lt,
-.bg-success-lt,
-.bg-warning-lt,
-.bg-danger-lt,
-.bg-info-lt,
-.bg-blue-lt,
-.bg-azure-lt,
-.bg-indigo-lt,
-.bg-purple-lt,
-.bg-pink-lt,
-.bg-red-lt,
-.bg-orange-lt,
-.bg-yellow-lt,
-.bg-lime-lt,
-.bg-green-lt,
-.bg-teal-lt,
-.bg-cyan-lt {
-  color: var(--tblr-body-color) !important;
-}
-
 /* ===== Badges: gefuellt, mit heller Schrift =====
-   Die Regel oben nimmt der getoenten Flaeche die Textfarbe - damit steckt das Farbsignal einer
-   Badge allein in ihrer Flaeche, und Tablers 10%-Toenung ist dafuer zu wenig: in einer Flags-Spalte
-   mit mehreren Badges nebeneinander ist nicht mehr abzulesen, welche Farbe welche ist (#1039).
-   Badges tragen deshalb die volle Farbe mit weisser Schrift.
-   Weisse Schrift gibt die Richtung vor, nicht umgekehrt: auf Tablers Grundtoenen traegt sie nur
-   dort, wo der Ton dunkel genug ist (auf #2fb344 waeren es 2,63:1). Jeder Ton wird deshalb so weit
-   gegen Schwarz gemischt, dass 4,8:1 stehen - und keinen Schritt weiter, damit so viel Farbe wie
-   moeglich bleibt. Das ist derselbe Grundsatz wie bei den text-*-Utilities oben, nur in die andere
-   Richtung gemischt. Die dunklen Toene bleiben dabei unveraendert.
-   Die hellen Toene - Gelb, Gruen, Lime - fehlen in der Liste: sie gehen den umgekehrten Weg und
-   stehen weiter unten.
+   Tablers Badge ist eine 10%-Toenung mit farbiger Schrift. Lesbar ist sie seit Tabler 1.8, aber
+   in einer Flags-Spalte mit mehreren Badges nebeneinander ist nicht abzulesen, welche Farbe welche
+   ist (#1039). Badges tragen deshalb die volle Farbe mit weisser Schrift - eine Designentscheidung,
+   kein Kontrastthema (#1632).
+   Weisse Schrift gibt die Richtung vor: auf Tablers Toenen traegt sie nur dort, wo der Ton dunkel
+   genug ist. Seit Tabler 1.8 sind das fast alle (Gruen #008424 4,85:1, Lime 4,83:1); Rot, Pink,
+   Azur, Orange, Teal und Cyan werden mit 5% Schwarz knapp unter 4,8:1 weggezogen, keinen Schritt
+   weiter, damit so viel Farbe wie moeglich bleibt. Gelb fehlt in der Liste: es geht den umgekehrten
+   Weg und steht weiter unten.
    Die Regel gilt nur fuer .badge, nicht fuer bg-*-lt allgemein: dieselbe Klasse faerbt ganze
    Tabellenzeilen, die Wochenend- und Feiertagsspalten der Matrix, die ungelesenen Meldungen des
    Glocken-Dropdowns, die Kacheln des Dashboards und die Avatare - die bleiben getoent.
    Die hoehere Spezifitaet ist noetig, weil Tablers eigene Regeln !important tragen.
    Alle Werte sind das Minimum ueber Seitenflaeche, Karte, Tabellenzeile (auch gestreift und
-   table-active) und Sidebar, in beiden Farbmodi. */
+   table-active) und Sidebar, in beiden Farbmodi, gemessen unter Tabler 1.8. */
 .badge.bg-primary-lt,
 .badge.bg-secondary-lt,
+.badge.bg-success-lt,
+.badge.bg-green-lt,
+.badge.bg-lime-lt,
 .badge.bg-danger-lt,
 .badge.bg-info-lt,
 .badge.bg-blue-lt,
@@ -433,65 +251,50 @@
 }
 
 .badge.bg-info-lt {
-  background-color: color-mix(in srgb, var(--tblr-info) 75%, #000) !important;
+  background-color: color-mix(in srgb, var(--tblr-info) 95%, #000) !important; /* 5,19 bis 5,26:1 */
 }
 
 .badge.bg-azure-lt {
-  background-color: color-mix(in srgb, var(--tblr-azure) 75%, #000) !important;
+  background-color: color-mix(in srgb, var(--tblr-azure) 95%, #000) !important; /* 5,19 bis 5,26:1 */
 }
 
 .badge.bg-orange-lt {
-  background-color: color-mix(in srgb, var(--tblr-orange) 75%, #000) !important;
+  background-color: color-mix(in srgb, var(--tblr-orange) 95%, #000) !important; /* 5,19 bis 5,26:1 */
 }
 
 .badge.bg-teal-lt {
-  background-color: color-mix(in srgb, var(--tblr-teal) 75%, #000) !important;
+  background-color: color-mix(in srgb, var(--tblr-teal) 95%, #000) !important; /* 5,19 bis 5,26:1 */
 }
 
 .badge.bg-cyan-lt {
-  background-color: color-mix(in srgb, var(--tblr-cyan) 75%, #000) !important;
+  background-color: color-mix(in srgb, var(--tblr-cyan) 95%, #000) !important; /* 5,19 bis 5,26:1 */
 }
 
-/* ===== Die hellen Toene: volle Farbe, dunkle Schrift =====
-   Gelb, Gruen und Lime sind zu hell fuer helle Schrift - auf dem vollen Ton stehen 1,45:1, 2,63:1
-   und 2,33:1. Abdunkeln bis 4,8:1 geht, kostet aber genau das, was die Badge ausmacht: Gelb wurde
-   dabei zu #935f00 und damit als Braun gelesen, und Gruen zu einem Ton, der neben dem gleichnamigen
-   Button als zweites Gruen dastand.
-   Diese drei gehen deshalb andersherum: volle Farbe, dunkle Schrift. Das ist dieselbe Wahl, die
-   --tblr-warning-fg und --tblr-success-fg weiter unten fuer btn-warning und btn-success treffen -
-   Badge und Button desselben Namens zeigen damit denselben Ton, statt zwei verschiedene.
-   Die Grenze verlaeuft an der Helligkeit, nicht an der Bedeutung: Ein Ton, auf dem helle Schrift
-   4,5:1 traegt, bleibt oben in der Liste. Wer einen Ton hinzunimmt, misst beide Richtungen und
-   nimmt die, die traegt - tragen beide, gilt weiter helle Schrift.
-   Der Preis steht bei den text-*-Utilities oben: Fuer diese drei fallen Badge-Fuellung und
-   gleichnamige Textfarbe im hellen Modus auseinander. Anders ist es nicht zu haben, farbiger Text
-   auf heller Flaeche kann nicht hell sein. */
-.badge.bg-warning-lt,
-.badge.bg-yellow-lt,
 .badge.bg-success-lt,
-.badge.bg-green-lt,
+.badge.bg-green-lt {
+  background-color: var(--tblr-success) !important; /* 4,85:1 */
+}
+
 .badge.bg-lime-lt {
+  background-color: var(--tblr-lime) !important; /* 4,83:1 */
+}
+
+/* ===== Gelb: volle Farbe, dunkle Schrift =====
+   Gelb ist zu hell fuer helle Schrift - auf dem vollen Ton stehen 1,51:1. Abdunkeln bis 4,8:1
+   geht, kostet aber genau das, was die Badge ausmacht: Gelb wurde dabei zu #935f00 und als Braun
+   gelesen. Es geht deshalb andersherum: volle Farbe, dunkle Schrift - dieselbe Wahl, die
+   --tblr-warning-fg weiter unten fuer btn-warning trifft, Badge und Button zeigen denselben Ton. */
+.badge.bg-warning-lt,
+.badge.bg-yellow-lt {
   color: var(--tblr-dark) !important;
 }
 
 .badge.bg-warning-lt {
-  background-color: var(--tblr-warning) !important; /* 10,01:1 */
+  background-color: var(--tblr-warning) !important; /* 11,86:1 */
 }
 
 .badge.bg-yellow-lt {
-  background-color: var(--tblr-yellow) !important; /* 10,01:1 */
-}
-
-.badge.bg-success-lt {
-  background-color: var(--tblr-success) !important; /* 5,51:1 */
-}
-
-.badge.bg-green-lt {
-  background-color: var(--tblr-green) !important; /* 5,51:1 */
-}
-
-.badge.bg-lime-lt {
-  background-color: var(--tblr-lime) !important; /* 6,21:1 */
+  background-color: var(--tblr-yellow) !important; /* 11,86:1 */
 }
 
 /* Grau ist der einzige Ton, dessen Fuellung sich mit dem Modus aendert: Tabler hellt die
@@ -524,75 +327,14 @@
   background-color: color-mix(in srgb, var(--tblr-secondary) 70%, #000) !important;
 }
 
-/* ===== Buttons: die Textfarbe folgt der Fuellung =====
-   Tabler faerbt den Text jeder gefuellten Variante ueber --tblr-<farbe>-fg, und das ist fuer alle
-   Varianten dasselbe Fastweiss (--tblr-light). Wie hell die Fuellung darunter ist, spielt dabei
-   keine Rolle - auf Gruen ergab das 2,63:1, auf Gelb 1,45:1, und zwar in beiden Farbmodi.
-   Im Dunkelmodus hellt Tabler zusaetzlich die Sekundaerfuellung von #737373 auf #a3a3a3 auf, laesst
-   den Text aber weiss: das war der gemeldete Abbrechen-Button mit 2,43:1.
-   Die Variable sitzt an der richtigen Stelle, um das an einer Stelle zu loesen - sie faerbt die
-   gefuellte Variante, deren Hover- und Aktivzustand und die gefuellte Hover-Flaeche der Outline-
-   und Ghost-Varianten. */
+/* ===== Buttons =====
+   Tabler 1.8 berechnet die Schrift jeder gefuellten Variante aus ihrer Fuellung (--tblr-<farbe>-fg)
+   und trifft damit ueberall 4,5:1 - auch im Hover, dessen Fuellung in beiden Modi deckend abdunkelt.
+   Nur unser Gelb faellt heraus: auf #ffcc00 traegt helle Schrift 1,51:1, dunkle 11,86:1. */
 :root,
 [data-bs-theme="light"],
 [data-bs-theme="dark"] {
-  --tblr-success-fg: var(--tblr-dark); /* auf #2fb344: 5,51:1 statt 2,63:1 */
-  --tblr-warning-fg: var(--tblr-dark); /* auf #ffcc00: 10,01:1 statt 1,45:1 */
-  --tblr-danger-fg: var(--tblr-white); /* auf #d63939: 4,67:1 statt 4,46:1 - reines Weiss statt --tblr-light reicht */
-}
-
-/* Die Sekundaerfuellung wechselt mit dem Farbmodus, ihre Textfarbe muss das deshalb auch:
-   hell #737373 traegt hellen Text (4,54:1), dunkel #a3a3a3 braucht dunklen (6,00:1).
-   Der Block steht nach dem obigen, damit er dort gewinnt, wo beide Selektoren dasselbe Element
-   treffen - und er greift auch in der Sidebar, die data-bs-theme="dark" traegt. */
-[data-bs-theme="dark"] {
-  --tblr-secondary-fg: var(--tblr-dark);
-}
-
-/* Tablers Hover-Fuellung -darken dunkelt seit Tabler 1.6 in beiden Modi ab, deckend um sechs
-   Punkte Helligkeit. Fuer eine Fuellung mit hellem Text ist das die richtige Richtung, fuer eine
-   mit dunklem Text die falsche: dort verliert der Text. Die Richtung haengt damit an der Schrift,
-   nicht am Modus - und welche Fuellung welche Schrift traegt, wechselt mit dem Modus (siehe oben).
-
-   Hell: Primaer, Sekundaer und Gefahr tragen hellen Text und dunkeln ab. Die Bloecke stammen aus
-   Tabler 1.5, dessen -darken mit 20% Transparenz auf hellem Grund aufhellte (3,39:1, 3,14:1 und
-   3,51:1); seit 1.6 dunkelt Tabler hier selbst ab (6,16:1, 5,84:1 und 5,99:1), die Bloecke halten
-   die Werte daneben. Gruen traegt dunklen Text und hellt deshalb auf: Tablers Abdunkeln fiele auf
-   4,38:1. Gelb traegt ebenfalls dunklen Text, bleibt aber auch abgedunkelt bei 8,21:1. */
-[data-bs-theme="light"] .btn-primary {
-  --tblr-btn-hover-bg: color-mix(in srgb, var(--tblr-primary) 85%, #000); /* 6,19:1 */
-  --tblr-btn-active-bg: color-mix(in srgb, var(--tblr-primary) 85%, #000);
-}
-
-[data-bs-theme="light"] .btn-secondary {
-  --tblr-btn-hover-bg: color-mix(in srgb, var(--tblr-secondary) 85%, #000); /* 5,84:1 */
-  --tblr-btn-active-bg: color-mix(in srgb, var(--tblr-secondary) 85%, #000);
-}
-
-[data-bs-theme="light"] .btn-danger {
-  --tblr-btn-hover-bg: color-mix(in srgb, var(--tblr-danger) 85%, #000); /* 6,08:1 */
-  --tblr-btn-active-bg: color-mix(in srgb, var(--tblr-danger) 85%, #000);
-}
-
-[data-bs-theme="light"] .btn-success {
-  --tblr-btn-hover-bg: color-mix(in srgb, var(--tblr-success) 85%, #fff); /* 6,38:1 statt 4,38:1 */
-  --tblr-btn-active-bg: color-mix(in srgb, var(--tblr-success) 85%, #fff);
-}
-
-/* Dunkel: hier ist es umgekehrt. Sekundaer und Gruen tragen nach den Regeln oben dunklen Text und
-   fielen mit Tablers Abdunkeln im Hover auf 4,80:1 bzw. 4,38:1 - sie hellen jetzt auf, was im
-   Dunkelmodus ohnehin die erwartete Richtung ist. Primaer und Gefahr behalten hellen Text, fuer
-   sie passt Tablers Abdunkeln.
-   Dieser Block steht bewusst nach dem hellen: in der Sidebar, die immer data-bs-theme="dark"
-   traegt, treffen beide Selektoren gleich stark, und dann entscheidet die Reihenfolge. */
-[data-bs-theme="dark"] .btn-secondary {
-  --tblr-btn-hover-bg: color-mix(in srgb, var(--tblr-secondary) 85%, #fff); /* 7,06:1 statt 4,80:1 */
-  --tblr-btn-active-bg: color-mix(in srgb, var(--tblr-secondary) 85%, #fff);
-}
-
-[data-bs-theme="dark"] .btn-success {
-  --tblr-btn-hover-bg: color-mix(in srgb, var(--tblr-success) 85%, #fff); /* 6,38:1 statt 4,38:1 */
-  --tblr-btn-active-bg: color-mix(in srgb, var(--tblr-success) 85%, #fff);
+  --tblr-warning-fg: var(--tblr-dark);
 }
 
 /* btn-azure setzt einen Tag auf "Nicht gearbeitet" und traegt deshalb den Ton der Badge, die er
@@ -608,91 +350,6 @@
   --tblr-btn-active-bg: color-mix(in srgb, var(--tblr-azure) 65%, #000);
   --tblr-btn-disabled-color: var(--tblr-white);
   --tblr-btn-disabled-bg: color-mix(in srgb, var(--tblr-azure) 75%, #000);
-}
-
-/* Seit Tabler 1.6 legt jeder .btn im Hover eine leichte Flaeche unter (--tblr-hover-bg, dunkel 8%
-   der Textfarbe). Ein btn-link ist aber Text auf der Karte: die Flaeche hebt dort den Grund an, und
-   der Link faellt dunkel von 5,07:1 auf 4,11:1. Er bleibt deshalb ohne Flaeche, wie bis
-   Tabler 1.5. */
-.btn-link {
-  --tblr-btn-hover-bg: transparent;
-}
-
-/* Outline- und Ghost-Varianten tragen den vollen Farbton als Text auf der Seitenflaeche und haben
-   damit dasselbe Problem wie die text-*-Utilities weiter oben - je nach Modus zu hell oder zu
-   dunkel. Sie bekommen deshalb dieselbe Mischung und dieselben Anteile; der Rahmen nimmt sie mit,
-   weil er als Umriss des Bedienelements 3:1 tragen muss und der reine Farbton dunkel nur auf
-   2,94:1 kam. Secondary fehlt bewusst: --tblr-secondary wechselt bereits mit dem Farbmodus und
-   liegt in beiden bei 4,74:1 bzw. 6,00:1.
-   Die Aufschrift eines Ghost- oder Outline-Buttons ist farbiger Text, deshalb folgt sie den
-   Anteilen von oben mit - je Modus getrennt (#1043). Bliebe sie bei der alten Mischung, stuenden
-   auf einer Seite zwei verschiedene Rottoene fuer dieselbe Aussage: die Zahl im Utility und die
-   Aufschrift des Knopfes daneben.
-   Hover und Aktivzustand kommen aus --tblr-btn-hover-bg/-fg und sind hier nicht beruehrt; sie
-   stehen unveraendert so, wie #1022 sie gemessen hat.
-   Der helle Zweig steht ohne Modusbedingung: faellt data-bs-theme einmal aus, gilt er weiter. Der
-   dunkle ist spezifischer und gewinnt deshalb, wo er greift - auch in der Sidebar. */
-.btn-outline-primary,
-.btn-ghost-primary {
-  --tblr-btn-color: var(--tblr-primary); /* hell 4,79:1, Rahmen 4,79:1 */
-  --tblr-btn-border-color: var(--tblr-primary);
-}
-
-.btn-outline-danger,
-.btn-ghost-danger {
-  --tblr-btn-color: color-mix(in srgb, var(--tblr-danger) 95%, var(--tblr-black)); /* hell 4,88:1 */
-  --tblr-btn-border-color: color-mix(in srgb, var(--tblr-danger) 95%, var(--tblr-black));
-}
-
-.btn-outline-success,
-.btn-ghost-success {
-  --tblr-btn-color: color-mix(in srgb, var(--tblr-success) 70%, var(--tblr-black)); /* hell 4,98:1 */
-  --tblr-btn-border-color: color-mix(in srgb, var(--tblr-success) 70%, var(--tblr-black));
-}
-
-.btn-outline-warning,
-.btn-ghost-warning {
-  --tblr-btn-color: color-mix(in srgb, var(--tblr-warning) 53%, var(--tblr-black)); /* hell 4,82:1 */
-  --tblr-btn-border-color: color-mix(in srgb, var(--tblr-warning) 53%, var(--tblr-black));
-}
-
-[data-bs-theme="dark"] .btn-outline-primary,
-[data-bs-theme="dark"] .btn-ghost-primary {
-  --tblr-btn-color: color-mix(in srgb, var(--tblr-primary) 70%, var(--tblr-white)); /* dunkel 5,07:1 */
-  --tblr-btn-border-color: color-mix(in srgb, var(--tblr-primary) 70%, var(--tblr-white));
-}
-
-[data-bs-theme="dark"] .btn-outline-danger,
-[data-bs-theme="dark"] .btn-ghost-danger {
-  --tblr-btn-color: oklch(from var(--tblr-danger) 0.7 0.2 h); /* dunkel 5,07:1 */
-  --tblr-btn-border-color: oklch(from var(--tblr-danger) 0.7 0.2 h);
-}
-
-[data-bs-theme="dark"] .btn-outline-success,
-[data-bs-theme="dark"] .btn-ghost-success {
-  --tblr-btn-color: var(--tblr-success); /* dunkel 5,51:1 - volle Farbe */
-  --tblr-btn-border-color: var(--tblr-success);
-}
-
-[data-bs-theme="dark"] .btn-outline-warning,
-[data-bs-theme="dark"] .btn-ghost-warning {
-  --tblr-btn-color: var(--tblr-warning); /* dunkel 10,01:1 - volle Farbe */
-  --tblr-btn-border-color: var(--tblr-warning);
-}
-
-/* btn-link setzt --tblr-btn-color zwar auf --tblr-link-color, wird aber im selben Stylesheet von
-   einer zweiten Regel mit einem festen `color: rgb(7, 124, 234)` ueberschrieben. Deshalb half hier
-   nur das Setzen der Variable nicht - der Button blieb bei 4,13:1 hell und 3,55:1 dunkel, waehrend
-   ein gewoehnlicher Link aus demselben Token korrekt 5,00:1 bzw. 5,87:1 aufloest. Die Farbe wird
-   deshalb direkt gesetzt, die Variable der Vollstaendigkeit halber mit. */
-.btn-link {
-  --tblr-btn-color: var(--tblr-primary);
-  color: var(--tblr-primary); /* hell 4,79:1 */
-}
-
-[data-bs-theme="dark"] .btn-link {
-  --tblr-btn-color: color-mix(in srgb, var(--tblr-primary) 70%, var(--tblr-white));
-  color: color-mix(in srgb, var(--tblr-primary) 70%, var(--tblr-white)); /* dunkel 5,07:1 */
 }
 
 /* ===== TomSelect an Tokens und Massstab angleichen =====
