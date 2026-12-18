@@ -113,6 +113,84 @@ document.addEventListener('click', event => {
   }
 });
 
+/* The year review as a story (#1626, review/review.html): a native <dialog> over the whole page,
+ * opened on load, one slide per card. Forward by tapping or clicking the right part, a swipe to the
+ * left, the arrow buttons or the arrow keys; back the other way. Each slide numbers its lines
+ * (--step), so that they come in one after the other (salat.css). The last step closes the story;
+ * the overview underneath stays, and its button opens the story again from the start. */
+(function () {
+  const story = document.querySelector('[data-review-story]');
+  if (!story || typeof story.showModal !== 'function') return;
+  const slides = [...story.querySelectorAll('[data-review-slide]')];
+  const segments = [...story.querySelectorAll('.review-story-segment')];
+  const prevButton = story.querySelector('[data-review-story-prev]');
+  const nextButton = story.querySelector('[data-review-story-next]');
+  let index = -1;
+  let swipeStart = null;
+  let swiped = false;
+
+  function show(target) {
+    index = Math.max(0, Math.min(slides.length - 1, target));
+    slides.forEach((slide, n) => {
+      const active = n === index;
+      slide.hidden = !active;
+      slide.classList.toggle('is-active', active);
+      if (active) {
+        slide.querySelectorAll('[data-step]').forEach((el, step) => el.style.setProperty('--step', step));
+        slide.scrollTop = 0;
+      }
+    });
+    segments.forEach((segment, n) => {
+      segment.classList.toggle('is-done', n < index);
+      segment.classList.toggle('is-active', n === index);
+    });
+    prevButton.hidden = index === 0;
+    nextButton.hidden = index === slides.length - 1;
+  }
+
+  function next() {
+    if (index < slides.length - 1) show(index + 1); else story.close();
+  }
+
+  function prev() {
+    if (index > 0) show(index - 1);
+  }
+
+  function open() {
+    if (!story.open) story.showModal();
+    show(0);
+  }
+
+  story.addEventListener('click', event => {
+    if (swiped) { swiped = false; return; }
+    if (event.target.closest('[data-review-story-prev]')) { prev(); return; }
+    if (event.target.closest('[data-review-story-next]')) { next(); return; }
+    if (event.target.closest('[data-review-story-close]')) { story.close(); return; }
+    if (event.target.closest('button, a')) return;
+    const rect = story.getBoundingClientRect();
+    if (event.clientX - rect.left < rect.width / 4) prev(); else next();
+  });
+
+  story.addEventListener('keydown', event => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === ' ') { event.preventDefault(); next(); }
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); prev(); }
+  });
+
+  story.addEventListener('pointerdown', event => { swipeStart = {x: event.clientX, y: event.clientY}; });
+  story.addEventListener('pointerup', event => {
+    if (!swipeStart) return;
+    const dx = event.clientX - swipeStart.x;
+    const dy = event.clientY - swipeStart.y;
+    swipeStart = null;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+    swiped = true;
+    if (dx < 0) next(); else prev();
+  });
+
+  document.querySelectorAll('[data-review-story-open]').forEach(button => button.addEventListener('click', open));
+  open();
+})();
+
 /* A notice on a change that someone confirms once (#1398, data-notice="<key>"): rendered hidden, shown unless it
  * was confirmed on this device. Like the beta hint, in localStorage rather than in the preferences - it is news for
  * the weeks after the change and goes again with a later commit. */
