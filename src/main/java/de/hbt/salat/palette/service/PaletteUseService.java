@@ -67,11 +67,22 @@ public class PaletteUseService {
   /** All runs of one login - the own, or anybody's for a manager. */
   @Transactional(readOnly = true)
   public long getUses(long salatUserId) {
+    requireOwnOrManager(salatUserId);
+    return repository.sumUses(salatUserId);
+  }
+
+  /** The runs per day of one login in the calendar year, ordered by day (#1626) - the own, or anybody's for a manager. */
+  @Transactional(readOnly = true)
+  public List<PaletteUseDay> getUseDaysOfYear(long salatUserId, int year) {
+    requireOwnOrManager(salatUserId);
+    return repository.findDaysOfLoginBetween(salatUserId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
+  }
+
+  private void requireOwnOrManager(long salatUserId) {
     var effective = salatUserService.getSalatUserIdByLoginname(authorizedUser.getEffectiveLoginSign());
     if (!authorizedUser.isManager() && !Objects.equals(effective.orElse(null), salatUserId)) {
       throw new AuthorizationException(AA_NOT_ATHORIZED);
     }
-    return repository.sumUses(salatUserId);
   }
 
   private Optional<Long> currentLogin() {
