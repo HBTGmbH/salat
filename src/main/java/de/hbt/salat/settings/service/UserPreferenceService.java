@@ -59,6 +59,16 @@ public class UserPreferenceService {
     repository.save(pref);
   }
 
+  /** For a job that writes a section of somebody's preferences, knowing the person by the id of the login (#1626). */
+  @Authorized(requiresManager = true)
+  public void saveModuleSettings(long salatUserId, String moduleKey, Map<String, Object> settings) {
+    UserPreference pref = repository.findBySalatUserId(salatUserId)
+        .orElseGet(() -> newPreferenceFor(salatUserRepository.findById(salatUserId)
+            .orElseThrow(() -> new InvalidDataException(SE_USER_NOT_FOUND))));
+    pref.setSettings(pref.getSettings().withModule(moduleKey, settings));
+    repository.save(pref);
+  }
+
   UserPreference getOrCreateForCurrentUser() {
     SalatUser user = currentSalatUser();
     return repository.findBySalatUser(user)

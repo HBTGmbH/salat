@@ -419,14 +419,16 @@ public class ArchitectureTest {
    * review puts the personal year review together (#1626) and knows none of the modules whose data
    * it shows: each of them contributes its cards through {@code ReviewContributor} in
    * {@code common.review}, the pattern of achievement (ADR-0040) and palette. It imports employee
-   * for one thing: the logged-in person the review is made for.
+   * for the person the review is made for and for whom to announce it to, settings for what the
+   * person has seen, and notification to announce it - the edges achievement has as well.
    */
   @ArchTest
-  static final ArchRule reviewShouldAccessCommonAuthEmployeeOnly = priority(HIGH).noClasses().that()
+  static final ArchRule reviewShouldAccessCommonAuthEmployeeSettingsNotificationOnly = priority(HIGH).noClasses().that()
       .resideInAPackage("de.hbt.salat.review..")
       .should().dependOnClassesThat(new OnlyOwnDependencyPredicate(
-          "review must only import common, auth, employee",
-          "de.hbt.salat.common.", "de.hbt.salat.auth.", "de.hbt.salat.employee.", "de.hbt.salat.review."));
+          "review must only import common, auth, employee, settings, notification",
+          "de.hbt.salat.common.", "de.hbt.salat.auth.", "de.hbt.salat.employee.", "de.hbt.salat.settings.",
+          "de.hbt.salat.notification.", "de.hbt.salat.review."));
 
   /**
    * The other half (#1626): the modules contribute through {@code common.review} alone and never

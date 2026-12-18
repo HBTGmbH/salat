@@ -884,6 +884,15 @@
   </th:block>
 </th:block>
 
+<!--/* Der Jahresrueckblick (#1626) kuendigt sich genauso an, einmal je Person: ab dem Stichtag, bis
+       der Dialog geschlossen oder die Seite geoeffnet wurde. salat.js oeffnet ihn nie zusammen mit
+       dem Achievement-Popup. */-->
+<th:block th:with="reviewPopupYear=${@reviewViewHelper.popupYear}">
+  <th:block th:if="${reviewPopupYear != null}">
+    <div th:replace="~{review/popup :: popup(${reviewPopupYear})}"></div>
+  </th:block>
+</th:block>
+
 <div class="modal modal-blur fade" id="loginSwitchModal" tabindex="-1" role="dialog"
      th:if="${@loginSwitchViewHelper.visible}">
   <div class="modal-dialog modal-sm modal-dialog-centered" role="document">

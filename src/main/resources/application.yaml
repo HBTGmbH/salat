@@ -94,6 +94,9 @@ salat:
     # Beides wird jeden Dezember weitergestellt; frühere Jahre bleiben lesbar. Ohne Tag ist er aus.
     year: 2026                       # env: SALAT_REVIEW_YEAR
     available-from: 2026-12-18       # env: SALAT_REVIEW_AVAILABLE_FROM
+    # env: SALAT_REVIEW_NOTIFY_CRON — wann der Job nachsieht, wer ab dem Stichtag noch nicht
+    # benachrichtigt ist (Glocke, Mail nach Einstellung); "-" schaltet ihn ab.
+    notify-cron: "0 30 7 * * *"
   runs:
     # env: SALAT_RUNS_FINISH_RETRY_MAX — wie lange ein ETL-Lauf oder eine JIRA-Replikation, die zu
     # Ende gekommen ist, ihren Ausgang noch zu schreiben versucht, solange die Datenbank nicht
