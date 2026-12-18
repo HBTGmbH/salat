@@ -18,6 +18,7 @@ import org.springframework.stereotype.Repository;
 import de.hbt.salat.dailyreport.domain.AccountBooking;
 import de.hbt.salat.dailyreport.domain.MonthlyReportedMinutes;
 import de.hbt.salat.dailyreport.domain.ReportedMinutes;
+import de.hbt.salat.dailyreport.domain.ReviewBooking;
 import de.hbt.salat.dailyreport.domain.Timereport;
 
 @Repository
@@ -286,6 +287,34 @@ public interface TimereportRepository extends CrudRepository<Timereport, Long>, 
   """)
   List<BookedTicketReference> getBookedTicketReferences(Collection<Long> suborderIds, LocalDate from, LocalDate until,
                                                         boolean invoiceableOnly);
+
+  /**
+   * Every booking of the person in the period, over all their contracts, for the year review (#1626):
+   * plain values along the order tree to the customer, with the effective order type and the daily
+   * working time of the contract, so that the cards can tell absence from work and count vacation in
+   * days. By day, so that the first booking of the year comes first. No per-row READ filter: the
+   * caller asks for the own bookings, or is a manager.
+   */
+  @Query("""
+      select new de.hbt.salat.dailyreport.domain.ReviewBooking(t.referenceday.refdate, t.created, t.duration,
+          co.id, co.sign, co.description, cu.id, cu.shortname, so.id,
+          case when so.orderType is not null then so.orderType else co.orderType end,
+          t.taskdescription, ec.dailyWorkingTimeMinutes)
+      from Timereport t join t.employeeorder eo join eo.employeecontract ec join eo.suborder so
+          join so.customerorder co join co.customer cu
+      where t.deleted = false and ec.employee.id = :employeeId
+        and t.referenceday.refdate between :from and :until
+      order by t.referenceday.refdate, t.id
+      """)
+  List<ReviewBooking> findReviewBookingsOfEmployeeBetween(long employeeId, LocalDate from, LocalDate until);
+
+  /** Every ticket reference of every booking of the person in the period, one per booking and reference (#1626). */
+  @Query("""
+      select ref from Timereport t join t.ticketReferences ref join t.employeeorder eo
+      where t.deleted = false and eo.employeecontract.employee.id = :employeeId
+        and t.referenceday.refdate between :from and :until
+      """)
+  List<String> findTicketReferencesOfEmployeeBetween(long employeeId, LocalDate from, LocalDate until);
 
   @Modifying
   @NativeQuery("DELETE FROM timereport WHERE employeeorder_id = :employeeorderId and deleted = true")
