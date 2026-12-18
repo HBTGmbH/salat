@@ -5,6 +5,7 @@ import static de.hbt.salat.common.exception.ErrorCode.AA_NOT_ATHORIZED;
 import de.hbt.salat.auth.domain.Authorized;
 import de.hbt.salat.auth.domain.AuthorizedUser;
 import de.hbt.salat.common.exception.AuthorizationException;
+import de.hbt.salat.dailyreport.domain.CompanyBookingFigures;
 import de.hbt.salat.dailyreport.domain.ReviewBooking;
 import de.hbt.salat.dailyreport.persistence.TimereportRepository;
 import de.hbt.salat.employee.domain.AuthorizedEmployee;
@@ -40,6 +41,14 @@ public class BookingReviewService {
   public List<String> getTicketReferencesOfYear(long employeeId, int year) {
     requireOwnOrManager(employeeId);
     return timereportRepository.findTicketReferencesOfEmployeeBetween(employeeId, firstDay(year), lastDay(year));
+  }
+
+  /**
+   * What everybody booked together in the year: sums over all people, with no hours and nothing
+   * that points at a person, so every login may read them - the card is the same for everyone.
+   */
+  public CompanyBookingFigures getCompanyFiguresOfYear(int year) {
+    return timereportRepository.getCompanyBookingFiguresBetween(firstDay(year), lastDay(year));
   }
 
   public Set<LocalDate> getPublicHolidaysOfYear(int year) {

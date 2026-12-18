@@ -10,6 +10,7 @@ import de.hbt.salat.auth.domain.AuthorizedUser;
 import de.hbt.salat.auth.persistence.AuthorizedUserAuditorAware;
 import de.hbt.salat.common.GlobalConstants;
 import de.hbt.salat.customer.domain.Customer;
+import de.hbt.salat.dailyreport.domain.CompanyBookingFigures;
 import de.hbt.salat.dailyreport.domain.ReviewBooking;
 import de.hbt.salat.dailyreport.domain.Timereport;
 import de.hbt.salat.employee.domain.Employee;
@@ -105,6 +106,22 @@ class ReviewBookingsTest {
         .extracting(ReviewBooking::day, ReviewBooking::dailyWorkingTime)
         .containsExactly(tuple(LocalDate.parse("2026-05-04"), Duration.ofHours(8)),
             tuple(LocalDate.parse("2026-08-04"), Duration.ofHours(6)));
+  }
+
+  @Test
+  void the_company_figures_sum_over_everybody_on_standard_orders_in_the_year() {
+    var mine = contract(employee, "2020-01-01", null, Duration.ofHours(8));
+    var other = contract(employee("bb"), "2020-01-01", null, Duration.ofHours(8));
+    var work = suborder(project, "01", null);
+    var second = suborder(customerorder("b200", "DEF", null), "01", null);
+    book(employeeorder(mine, work), "2026-03-02", Duration.ofHours(1), "abcd");
+    book(employeeorder(mine, second), "2026-03-03", Duration.ofHours(1), "ef");
+    book(employeeorder(other, work), "2026-03-04", Duration.ofHours(1), "");
+    book(employeeorder(other, suborder(absence, "2026", null)), "2026-03-05", Duration.ofHours(8), "Urlaub");
+    book(employeeorder(other, work), "2025-03-04", Duration.ofHours(1), "alt");
+
+    assertThat(repository.getCompanyBookingFiguresBetween(FROM, UNTIL))
+        .isEqualTo(new CompanyBookingFigures(3, 2, 2, 6));
   }
 
   @Test

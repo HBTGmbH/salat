@@ -1,5 +1,7 @@
 package de.hbt.salat.dailyreport.service;
 
+import static de.hbt.salat.dailyreport.service.DailyReportReviewContributor.BRIDGE_DAYS;
+import static de.hbt.salat.dailyreport.service.DailyReportReviewContributor.COMPANY;
 import static de.hbt.salat.dailyreport.service.DailyReportReviewContributor.FIRST_BOOKING;
 import static de.hbt.salat.dailyreport.service.DailyReportReviewContributor.SAME_DAY;
 import static de.hbt.salat.dailyreport.service.DailyReportReviewContributor.TICKETS;
@@ -11,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 
 import de.hbt.salat.common.review.ReviewCard;
+import de.hbt.salat.dailyreport.domain.CompanyBookingFigures;
 import de.hbt.salat.dailyreport.domain.ReviewBooking;
 import de.hbt.salat.order.domain.OrderType;
 import java.time.Duration;
@@ -193,10 +196,62 @@ class BookingReviewCardsTest {
           .isEmpty();
     }
 
+    @Test
+    void bridge_days_are_working_days_between_a_holiday_and_another_free_day() {
+      // 2026: 1 May is a Friday (no bridge day), Ascension on 14 May makes the 15th one, 3 October is a Saturday;
+      // the days between Christmas and New Year have a working day next to them and are no bridge days
+      assertThat(BookingReviewCards.bridgeDaysOf(2026, holidays2026()))
+          .containsExactly(LocalDate.parse("2026-05-15"), LocalDate.parse("2026-06-05"));
+    }
+
+    @Test
+    void a_bridge_day_is_bridged_with_vacation_or_without_any_booking_but_not_with_sick_leave_or_work() {
+      var sick = new ReviewBooking(LocalDate.parse("2026-06-05"), null, EIGHT_HOURS, 8, "KRANK", "Krank", 1, "HBT",
+          80, OrderType.KRANK_URLAUB_ABWESEND, "", EIGHT_HOURS);
+      var bookings = List.of(booking("2026-01-05", 1, "ABC-12", 10, "work"),
+          vacation("2026-05-15", EIGHT_HOURS, VACATION_ORDER, 90), sick, booking("2026-12-01", 1, "ABC-12", 10, "work"));
+
+      var card = BookingReviewCards.bridgeDays(bookings, id -> id == VACATION_ORDER, id -> id == SPECIAL_LEAVE,
+          holidays2026(), 2026, LocalDate.parse("2026-12-18")).orElseThrow();
+      assertThat(card.definition()).isEqualTo(BRIDGE_DAYS);
+      assertThat(card.headlineArgs()).containsExactly(1L, 2);
+
+      var nothingBooked = List.of(booking("2026-01-05", 1, "ABC-12", 10, "work"), booking("2026-12-01", 1, "ABC-12", 10, "work"));
+      assertThat(BookingReviewCards.bridgeDays(nothingBooked, id -> false, id -> false, holidays2026(), 2026,
+          LocalDate.parse("2026-12-18")).orElseThrow().headlineArgs()).containsExactly(2L, 2);
+    }
+
+    @Test
+    void bridge_days_outside_the_booked_span_or_after_today_do_not_count() {
+      var bookings = List.of(booking("2026-05-20", 1, "ABC-12", 10, "work"), booking("2026-12-01", 1, "ABC-12", 10, "work"));
+
+      assertThat(BookingReviewCards.bridgeDays(bookings, id -> false, id -> false, holidays2026(), 2026,
+          LocalDate.parse("2026-12-18")).orElseThrow().headlineArgs()).containsExactly(1L, 1);
+      assertThat(BookingReviewCards.bridgeDays(bookings, id -> false, id -> false, holidays2026(), 2026,
+          LocalDate.parse("2026-06-01"))).isEmpty();
+    }
+
+    private Set<LocalDate> holidays2026() {
+      return Set.of(LocalDate.parse("2026-05-01"), LocalDate.parse("2026-05-14"), LocalDate.parse("2026-05-25"),
+          LocalDate.parse("2026-06-04"), LocalDate.parse("2026-10-03"), LocalDate.parse("2026-12-24"),
+          LocalDate.parse("2026-12-25"), LocalDate.parse("2026-12-31"));
+    }
+
     private ReviewBooking vacation(String day, Duration duration, long customerorderId, long suborderId) {
       return new ReviewBooking(LocalDate.parse(day), null, duration, customerorderId, "URLAUB", "Urlaub", 1, "HBT",
           suborderId, OrderType.KRANK_URLAUB_ABWESEND, "", EIGHT_HOURS);
     }
+  }
+
+  @Test
+  void the_company_card_carries_the_sums_and_the_novels_and_is_absent_without_a_booking() {
+    var card = BookingReviewCards.company(new CompanyBookingFigures(48_210, 74, 310, 2_250_000)).orElseThrow();
+
+    assertThat(card.definition()).isEqualTo(COMPANY);
+    assertThat(card.headlineArgs()).containsExactly(48_210L);
+    assertThat(card.textArgs()).containsExactly(74L, 310L, 2_250_000L, 5.0);
+    assertThat(BookingReviewCards.company(new CompanyBookingFigures(0, 0, 0, 0))).isEmpty();
+    assertThat(BookingReviewCards.company(null)).isEmpty();
   }
 
   @Test

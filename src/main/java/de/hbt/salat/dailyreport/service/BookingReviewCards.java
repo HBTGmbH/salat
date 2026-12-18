@@ -1,5 +1,7 @@
 package de.hbt.salat.dailyreport.service;
 
+import static de.hbt.salat.dailyreport.service.DailyReportReviewContributor.BRIDGE_DAYS;
+import static de.hbt.salat.dailyreport.service.DailyReportReviewContributor.COMPANY;
 import static de.hbt.salat.dailyreport.service.DailyReportReviewContributor.FIRST_BOOKING;
 import static de.hbt.salat.dailyreport.service.DailyReportReviewContributor.SAME_DAY;
 import static de.hbt.salat.dailyreport.service.DailyReportReviewContributor.TICKETS;
@@ -13,8 +15,10 @@ import static java.util.stream.Collectors.groupingBy;
 
 import de.hbt.salat.common.review.ReviewCard;
 import de.hbt.salat.common.util.DateUtils;
+import de.hbt.salat.dailyreport.domain.CompanyBookingFigures;
 import de.hbt.salat.dailyreport.domain.ReviewBooking;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -40,6 +44,8 @@ final class BookingReviewCards {
 
   static final int TOP_ORDERS_SHOWN = 3;
   static final int TOP_TICKETS_SHOWN = 3;
+  /** Roughly the characters of a novel of 300 pages, for the company card's comparison. */
+  static final int NOVEL_CHARS = 450_000;
   static final int MIN_WORD_LENGTH = 4;
   static final int MIN_WORD_COUNT = 3;
   /** A description is quoted at most this long; a longer one is cut with an ellipsis. */
@@ -206,11 +212,7 @@ final class BookingReviewCards {
       LongPredicate isSpecialLeave, Set<LocalDate> publicHolidays) {
     double days = 0;
     var vacationDays = new TreeSet<LocalDate>();
-    for (var booking : bookings) {
-      if (!isVacationOrder.test(booking.customerorderId()) || isSpecialLeave.test(booking.suborderId())
-          || booking.dailyWorkingTime() == null || booking.dailyWorkingTime().isZero()) {
-        continue;
-      }
+    for (var booking : regularVacation(bookings, isVacationOrder, isSpecialLeave)) {
       days += (double) booking.duration().toMinutes() / booking.dailyWorkingTime().toMinutes();
       vacationDays.add(booking.day());
     }
@@ -236,6 +238,75 @@ final class BookingReviewCards {
       previous = day;
     }
     return Optional.of(ReviewCard.of(VACATION, List.of(Math.round(days * 10) / 10.0), List.of(longest, longestStart)));
+  }
+
+  /**
+   * How many of the year's bridge days the person bridged: a bridge day is a working day with a free
+   * day on either side - a public holiday on at least one of them, a weekend or another holiday on
+   * the other. Bridged is a bridge day with vacation on it, or one without any booking at all - a day
+   * off from the overtime account. A day with work or sick leave on it is not bridged. Only bridge
+   * days up to today and within the span the person booked in count; nothing where none was bridged.
+   */
+  static Optional<ReviewCard> bridgeDays(List<ReviewBooking> bookings, LongPredicate isVacationOrder,
+      LongPredicate isSpecialLeave, Set<LocalDate> publicHolidays, int year, LocalDate today) {
+    if (bookings.isEmpty()) {
+      return Optional.empty();
+    }
+    var firstBooked = bookings.stream().map(ReviewBooking::day).min(Comparator.naturalOrder()).orElseThrow();
+    var lastBooked = bookings.stream().map(ReviewBooking::day).max(Comparator.naturalOrder()).orElseThrow();
+    var bridgeDays = bridgeDaysOf(year, publicHolidays).stream()
+        .filter(day -> !day.isAfter(today) && !day.isBefore(firstBooked) && !day.isAfter(lastBooked))
+        .toList();
+    if (bridgeDays.isEmpty()) {
+      return Optional.empty();
+    }
+    var bookedDays = new TreeSet<LocalDate>();
+    bookings.forEach(booking -> bookedDays.add(booking.day()));
+    var vacationDays = new TreeSet<LocalDate>();
+    regularVacation(bookings, isVacationOrder, isSpecialLeave).forEach(booking -> vacationDays.add(booking.day()));
+    long bridged = bridgeDays.stream().filter(day -> vacationDays.contains(day) || !bookedDays.contains(day)).count();
+    if (bridged == 0) {
+      return Optional.empty();
+    }
+    return Optional.of(ReviewCard.of(BRIDGE_DAYS, List.of(bridged, bridgeDays.size()), List.of(bridged, bridgeDays.size())));
+  }
+
+  /** The bridge days of the year, in order. */
+  static List<LocalDate> bridgeDaysOf(int year, Set<LocalDate> publicHolidays) {
+    var days = new ArrayList<LocalDate>();
+    for (var day = LocalDate.of(year, 1, 1); day.getYear() == year; day = day.plusDays(1)) {
+      if (!DateUtils.isWeekday(day) || publicHolidays.contains(day)) {
+        continue;
+      }
+      var before = day.minusDays(1);
+      var after = day.plusDays(1);
+      boolean freeBefore = !DateUtils.isWeekday(before) || publicHolidays.contains(before);
+      boolean freeAfter = !DateUtils.isWeekday(after) || publicHolidays.contains(after);
+      boolean holidayNextDoor = publicHolidays.contains(before) || publicHolidays.contains(after);
+      if (freeBefore && freeAfter && holidayNextDoor) {
+        days.add(day);
+      }
+    }
+    return days;
+  }
+
+  /** What everybody booked together in the year, as one card for everyone - sums only, no person. */
+  static Optional<ReviewCard> company(CompanyBookingFigures figures) {
+    if (figures == null || figures.bookings() == 0) {
+      return Optional.empty();
+    }
+    double novels = Math.round(figures.descriptionChars() / (double) NOVEL_CHARS * 10) / 10.0;
+    return Optional.of(ReviewCard.of(COMPANY, List.of(figures.bookings()),
+        List.of(figures.persons(), figures.orders(), figures.descriptionChars(), novels)));
+  }
+
+  /** The bookings of the regular vacation on a contract with a daily working time, which is what counts in days. */
+  private static List<ReviewBooking> regularVacation(List<ReviewBooking> bookings, LongPredicate isVacationOrder,
+      LongPredicate isSpecialLeave) {
+    return bookings.stream()
+        .filter(booking -> isVacationOrder.test(booking.customerorderId()) && !isSpecialLeave.test(booking.suborderId())
+            && booking.dailyWorkingTime() != null && !booking.dailyWorkingTime().isZero())
+        .toList();
   }
 
   private static LocalDate nextWorkingDay(LocalDate day, Set<LocalDate> publicHolidays) {

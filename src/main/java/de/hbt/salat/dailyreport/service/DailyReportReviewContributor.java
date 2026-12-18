@@ -8,6 +8,7 @@ import de.hbt.salat.common.review.ReviewCard;
 import de.hbt.salat.common.review.ReviewCardDefinition;
 import de.hbt.salat.common.review.ReviewContributor;
 import de.hbt.salat.common.review.ReviewPerson;
+import de.hbt.salat.common.util.ClockProvider;
 import de.hbt.salat.dailyreport.domain.ReviewBooking;
 import de.hbt.salat.jira.domain.JiraTicketInfo;
 import de.hbt.salat.jira.service.JiraTicketService;
@@ -24,7 +25,8 @@ import org.springframework.stereotype.Component;
 /**
  * The cards of the year review that the bookings tell (#1626), computed by {@link BookingReviewCards}
  * from one query over the year. Nothing about hours, overtime or sick days (ADR-0043): the cards count
- * bookings, days, orders, words and tickets, and the vacation taken. The titles of the tickets come
+ * bookings, days, orders, words and tickets, the vacation taken and the bridge days bridged; the
+ * company card sums what everybody booked together. The titles of the tickets come
  * from the replicated tickets of the orders booked on, as the ticket filter of the booking list reads
  * them.
  */
@@ -39,6 +41,8 @@ public class DailyReportReviewContributor implements ReviewContributor {
   public static final ReviewCardDefinition TICKETS = new ReviewCardDefinition("tickets", 50, "ticket", "indigo");
   public static final ReviewCardDefinition SAME_DAY = new ReviewCardDefinition("same-day", 60, "bolt", "green");
   public static final ReviewCardDefinition VACATION = new ReviewCardDefinition("vacation", 70, "beach", "cyan");
+  public static final ReviewCardDefinition BRIDGE_DAYS = new ReviewCardDefinition("bridge-days", 75, "building-bridge", "lime");
+  public static final ReviewCardDefinition COMPANY = new ReviewCardDefinition("company", 95, "users-group", "yellow");
 
   private final BookingReviewService bookingReviewService;
   private final SpecialOrders specialOrders;
@@ -51,6 +55,7 @@ public class DailyReportReviewContributor implements ReviewContributor {
       return List.of();
     }
     var standard = BookingReviewCards.standard(bookings);
+    var holidays = bookingReviewService.getPublicHolidaysOfYear(year);
     var references = standard.isEmpty() ? List.<String>of()
         : bookingReviewService.getTicketReferencesOfYear(person.employeeId(), year);
     return List.of(
@@ -61,7 +66,10 @@ public class DailyReportReviewContributor implements ReviewContributor {
             BookingReviewCards.tickets(references, references.isEmpty() ? Map.of() : ticketTitles(standard)),
             BookingReviewCards.sameDay(standard),
             BookingReviewCards.vacation(bookings, specialOrders::isVacationOrder, specialOrders::isVacationDoNotCalculate,
-                bookingReviewService.getPublicHolidaysOfYear(year)))
+                holidays),
+            BookingReviewCards.bridgeDays(bookings, specialOrders::isVacationOrder, specialOrders::isVacationDoNotCalculate,
+                holidays, year, ClockProvider.today()),
+            BookingReviewCards.company(bookingReviewService.getCompanyFiguresOfYear(year)))
         .stream().flatMap(Optional::stream).toList();
   }
 

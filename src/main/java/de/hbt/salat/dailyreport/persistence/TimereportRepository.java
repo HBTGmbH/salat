@@ -16,6 +16,7 @@ import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
 import de.hbt.salat.dailyreport.domain.AccountBooking;
+import de.hbt.salat.dailyreport.domain.CompanyBookingFigures;
 import de.hbt.salat.dailyreport.domain.MonthlyReportedMinutes;
 import de.hbt.salat.dailyreport.domain.ReportedMinutes;
 import de.hbt.salat.dailyreport.domain.ReviewBooking;
@@ -307,6 +308,21 @@ public interface TimereportRepository extends CrudRepository<Timereport, Long>, 
       order by t.referenceday.refdate, t.id
       """)
   List<ReviewBooking> findReviewBookingsOfEmployeeBetween(long employeeId, LocalDate from, LocalDate until);
+
+  /**
+   * What everybody booked together on standard orders in the period (#1626): sums over all people
+   * for the one card of the year review that is the same for everyone - no hours, no person.
+   * Absence and standby stay out, as in the personal cards.
+   */
+  @Query("""
+      select new de.hbt.salat.dailyreport.domain.CompanyBookingFigures(count(t), count(distinct ec.employee.id),
+          count(distinct co.id), coalesce(sum(length(t.taskdescription)), 0))
+      from Timereport t join t.employeeorder eo join eo.employeecontract ec join eo.suborder so join so.customerorder co
+      where t.deleted = false and t.referenceday.refdate between :from and :until
+        and (coalesce(so.orderType, co.orderType) is null
+             or coalesce(so.orderType, co.orderType) = de.hbt.salat.order.domain.OrderType.STANDARD)
+      """)
+  CompanyBookingFigures getCompanyBookingFiguresBetween(LocalDate from, LocalDate until);
 
   /** Every ticket reference of every booking of the person in the period, one per booking and reference (#1626). */
   @Query("""
