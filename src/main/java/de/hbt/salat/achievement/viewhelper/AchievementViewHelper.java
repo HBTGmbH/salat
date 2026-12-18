@@ -5,10 +5,10 @@ import static java.util.stream.Collectors.groupingBy;
 
 import de.hbt.salat.achievement.domain.AchievementProfile;
 import de.hbt.salat.achievement.domain.AchievementQuote;
+import de.hbt.salat.achievement.domain.MedalPlate;
 import de.hbt.salat.achievement.domain.UnseenAchievement;
 import de.hbt.salat.achievement.service.AchievementService;
 import de.hbt.salat.common.achievement.AchievementDefinition;
-import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
@@ -30,11 +30,6 @@ import org.springframework.web.context.annotation.RequestScope;
 @RequestScope(proxyMode = ScopedProxyMode.TARGET_CLASS)
 @RequiredArgsConstructor
 public class AchievementViewHelper {
-
-  /** From here on a number is shortened to thousands, so that four digits fit the plate at 64 px. */
-  private static final int THOUSAND = 1000;
-  /** From here on the thousands lose their decimal: „10K“, not „10,0K“. */
-  private static final int TEN_THOUSAND = 10_000;
 
   private final AchievementService achievementService;
   private final MessageSourceAccessor messages;
@@ -84,24 +79,16 @@ public class AchievementViewHelper {
   }
 
   /**
-   * The number on the plate of a medal reached - or to be reached - on the day: the year for a yearly
-   * achievement (#1512), whose days stand in the text below the medal, the level for every other one.
+   * The number on the plate of a medal reached - or to be reached - on the day, in the reader's
+   * language ({@link MedalPlate}).
    */
   public String plate(AchievementDefinition definition, int level, LocalDate day) {
-    return definition.isYearly() ? String.valueOf(day.getYear()) : plate(level);
+    return MedalPlate.of(definition, level, day, LocaleContextHolder.getLocale());
   }
 
   /** The number on a medal's plate: „25“, „1,0K“, „10K“ - in the reader's language. */
   public String plate(int value) {
-    if (value < THOUSAND) {
-      return String.valueOf(value);
-    }
-    var format = NumberFormat.getNumberInstance(LocaleContextHolder.getLocale());
-    int digits = value < TEN_THOUSAND ? 1 : 0;
-    format.setMinimumFractionDigits(digits);
-    format.setMaximumFractionDigits(digits);
-    format.setGroupingUsed(false);
-    return format.format(value / (double) THOUSAND) + "K";
+    return MedalPlate.of(value, LocaleContextHolder.getLocale());
   }
 
   /** How far the next level is: „noch 4 Jahre 4 Monate“, „noch 37 Aufrufe“ or „noch nicht erreicht“. */
