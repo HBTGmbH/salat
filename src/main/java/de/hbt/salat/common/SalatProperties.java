@@ -1,6 +1,7 @@
 package de.hbt.salat.common;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -31,6 +32,7 @@ public class SalatProperties {
   private Vacation vacation = new Vacation();
   private Training training = new Training();
   private Secret secret = new Secret();
+  private Review review = new Review();
 
 
   /**
@@ -186,6 +188,19 @@ public class SalatProperties {
     /** By key id. A key that is no longer active stays until the start has encrypted its rows anew. */
     @ToString.Exclude
     private Map<String, String> keys = new HashMap<>();
+  }
+
+  /**
+   * The personal year review (#1626): which year it is for and from which day on it is shown. Both
+   * stand in {@code application.yaml} and are moved on every December; without a day the review is
+   * off.
+   */
+  @Data
+  public static class Review {
+    /** The year the review is for; earlier years stay readable. */
+    private int year;
+    /** The first day the review, its menu entry and its hint are shown; {@code null} keeps it off. */
+    private LocalDate availableFrom;
   }
 
 }

@@ -427,6 +427,7 @@ Top-level packages under `de.hbt.salat`, one module per domain capability:
 | `palette` | Object search of the command palette (#1157, ADR-0031): collects every module's `PaletteProvider`, and counts the runs of the palette per login and day for the achievement „Palette Junkie“ (#1501); imports only `common` and `auth`, and no module imports it |
 | `order` | Customer orders, employee orders, suborders |
 | `reporting` | Report definitions, report groups and scheduling; imports only `common`, `auth` and `employee` — the last for one value: the name a personal report group is shown with (#1523) |
+| `review` | The personal year review (#1626): collects every module's `ReviewContributor` from `common.review` and renders the cards for the logged-in person, from a configurable day on (`salat.review`); own data only, no ranking, nobody sees the review of somebody else (the principles of ADR-0043). Imports only `common`, `auth` and `employee`; no module imports it |
 | `secret` | Secrets of foreign systems, encrypted (#1432, ADR-0038): `SecretService` stores and reads them by id; imports only `common` and `auth` and knows none of the owners that import it |
 | `settings` | User preference store: entity, converter, repository, service — generic map-based API, no UI |
 | `settingseditor` | User preferences editing UI — aggregator; may import from **any** module; other modules must not import from `settingseditor` |

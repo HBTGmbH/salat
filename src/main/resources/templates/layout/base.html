@@ -156,6 +156,17 @@
                 <span class="badge bg-green-lt ms-auto" data-user-menu-news hidden
                       th:text="#{main.general.new.badge}">Neu</span>
               </a>
+              <!--/* Der persoenliche Jahresrueckblick (#1626), nur ab seinem Stichtag: vorher gibt es
+                     weder den Eintrag noch die Seite. Das Jahr kommt per th:with, weil eine Bohne
+                     nicht in @{...} stehen darf. */-->
+              <th:block th:with="reviewYear=${@reviewViewHelper.menuYear}">
+                <a th:if="${reviewYear != null}" th:unless="${@authorizedUser.restricted}" class="dropdown-item"
+                   th:href="@{/review/{year}(year=${reviewYear})}"
+                   data-palette-command="review" th:data-palette-keywords="#{main.palette.keywords.review}">
+                  <i class="ti ti-sparkles dropdown-item-icon" aria-hidden="true"></i>
+                  <span th:text="#{main.review.menu(${reviewYear})}">Jahresrückblick 2026</span>
+                </a>
+              </th:block>
               <a class="dropdown-item" th:href="@{/settings}"
                  data-palette-command="settings" th:data-palette-keywords="#{main.palette.keywords.settings}">
                 <i class="ti ti-settings dropdown-item-icon" aria-hidden="true"></i>

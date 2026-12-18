@@ -113,6 +113,36 @@ document.addEventListener('click', event => {
   }
 });
 
+/* The hint on the booking page that the year review is there (#1626, review/hint.html): rendered
+ * hidden, shown unless it was dismissed on this device. Opening the review, "Später" and closing
+ * dismiss it for good - in localStorage, keyed by the year, so that the next year's review announces
+ * itself again. */
+function reviewHintStorageKey(hint) {
+  return `salat-review-${hint.dataset.reviewHint}-hint`;
+}
+
+document.querySelectorAll('[data-review-hint]').forEach(hint => {
+  let dismissed = false;
+  try {
+    dismissed = localStorage.getItem(reviewHintStorageKey(hint)) === 'dismissed';
+  } catch (e) {
+    // private mode: the hint shows, it only cannot be dismissed for good
+  }
+  if (!dismissed) hint.hidden = false;
+});
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-review-hint-dismiss]');
+  const hint = button?.closest('[data-review-hint]');
+  if (!hint) return;
+  hint.hidden = true;
+  try {
+    localStorage.setItem(reviewHintStorageKey(hint), 'dismissed');
+  } catch (e) {
+    // private mode: gone until the next page load
+  }
+});
+
 /* A notice on a change that someone confirms once (#1398, data-notice="<key>"): rendered hidden, shown unless it
  * was confirmed on this device. Like the beta hint, in localStorage rather than in the preferences - it is news for
  * the weeks after the change and goes again with a later commit. */

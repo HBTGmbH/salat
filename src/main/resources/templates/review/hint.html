@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<body>
+
+<!--/*
+  The hint on the booking page that the year review is there (#1626):
+  <div th:replace="~{review/hint :: hint}"></div>
+  Only from the review's day on, and not for a restricted login. Rendered hidden and shown by salat.js
+  unless localStorage holds salat-review-<year>-hint: opening the review, „Später“ and closing dismiss
+  it on this device for good - a nudge to discover the page, not a notification.
+*/-->
+<th:block th:fragment="hint" th:with="reviewYear=${@reviewViewHelper.menuYear}">
+  <div th:if="${reviewYear != null}" th:unless="${@authorizedUser.restricted}" hidden
+       class="alert alert-info" role="region" th:attr="data-review-hint=${reviewYear}"
+       th:aria-label="#{main.review.hint.title(${reviewYear})}">
+    <div class="d-flex align-items-start gap-2">
+      <i class="ti ti-sparkles mt-1" aria-hidden="true"></i>
+      <div class="flex-fill">
+        <h4 class="alert-title mb-1" th:text="#{main.review.hint.title(${reviewYear})}">Dein Jahresrückblick 2026 ist da</h4>
+        <div class="text-secondary" th:text="#{main.review.hint.text}">Was war dein Jahr in Salat? Ein paar Karten nur für dich.</div>
+        <div class="btn-list mt-2">
+          <a class="btn btn-primary" th:href="@{/review/{year}(year=${reviewYear})}" data-review-hint-dismiss
+             th:text="#{main.review.hint.open}">Rückblick öffnen</a>
+          <button type="button" class="btn btn-link" data-review-hint-dismiss
+                  th:text="#{main.review.hint.later}">Später</button>
+        </div>
+      </div>
+      <button type="button" class="btn-close" data-review-hint-dismiss th:aria-label="#{main.button.close}"></button>
+    </div>
+  </div>
+</th:block>
+
+</body>
+</html>
