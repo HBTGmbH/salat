@@ -7,16 +7,21 @@
   <title th:text="#{main.review.title(${review.year()})}">Dein Jahr 2026</title>
 </head>
 <main layout:fragment="content">
-  <!--/* Der persoenliche Jahresrueckblick (#1626): eine Erkenntnis je Karte, untereinander wie eine
-         Geschichte, die man herunterliest. Nur die eigenen Daten, kein Vergleich mit anderen. Die
-         Texte loest der ViewHelper auf, weil Schluessel und Argumente von der Karte kommen. Die
-         Karten laufen beim Laden nacheinander ein (salat.css), wer Bewegung abgeschaltet hat, sieht
-         sie sofort. */-->
+  <!--/* Der persoenliche Jahresrueckblick (#1626). Zwei Fassungen derselben Karten: die Story - ein
+         natives <dialog> im Vollbild, das salat.js beim Laden oeffnet, eine Karte je Schritt, deren
+         Zeilen nacheinander erscheinen; weiter per Tippen, Klick, Wischen oder Pfeiltaste - und
+         darunter die Uebersicht zum Herunterlesen, die bleibt, wenn man die Story schliesst. Nur die
+         eigenen Daten, kein Vergleich mit anderen. Die Texte loest der ViewHelper auf, weil Schluessel
+         und Argumente von der Karte kommen. Die Farbe einer Karte ist ein Tabler-Token, das die Karte
+         als --review-color mitbringt. Wer Bewegung abgeschaltet hat, sieht alles sofort. */-->
   <div class="review" th:with="firstname=${@authorizedEmployee.firstname}">
     <header class="review-intro text-center">
       <p class="review-intro-eyebrow" th:text="#{main.review.intro.eyebrow}">Dein Jahresrückblick</p>
       <h1 class="review-intro-title" th:text="#{main.review.intro.title(${firstname}, ${review.year()})}">Hallo Max, das war dein 2026</h1>
       <p class="text-secondary" th:text="#{main.review.intro.text}">Ein Blick zurück auf dein Jahr in Salat – nur für dich.</p>
+      <button th:unless="${review.empty}" type="button" class="btn btn-primary" data-review-story-open>
+        <i class="ti ti-player-play me-1" aria-hidden="true"></i><span th:text="#{main.review.story.open}">Als Story ansehen</span>
+      </button>
     </header>
 
     <div th:if="${review.empty}" class="card review-card">
@@ -37,19 +42,7 @@
         <h2 class="review-card-title" th:text="${@reviewViewHelper.title(card)}">Deine Nummer 1</h2>
         <p class="review-card-headline" th:text="${@reviewViewHelper.headline(card)}">ABC-12</p>
         <p class="review-card-text" th:text="${@reviewViewHelper.text(card)}">Darauf hast du 312-mal gebucht.</p>
-        <ol th:unless="${#lists.isEmpty(card.items())}" class="review-items list-unstyled text-start">
-          <li th:each="item : ${card.items()}" class="review-item">
-            <!--/* th:replace laeuft vor th:if; deshalb der Block darum. */-->
-            <th:block th:if="${item.medal() != null}">
-              <span th:replace="~{achievement/medal :: medal(${item.medal().pictogram()}, ${item.medal().tier()}, ${item.medal().plate()}, false)}"></span>
-            </th:block>
-            <span class="review-item-body">
-              <span class="review-item-label" th:text="${item.label()}">ABC-12 - Wartung und Betrieb</span>
-              <span th:if="${item.detail() != null}" class="review-item-detail text-secondary" th:text="${item.detail()}">Kunde A</span>
-            </span>
-            <span th:if="${item.value() != null}" class="review-item-value" th:text="${item.value()}">312</span>
-          </li>
-        </ol>
+        <ol th:replace="~{:: reviewItems(${card})}"></ol>
       </div>
     </article>
 
@@ -59,15 +52,87 @@
       <div class="card-status-top bg-primary"></div>
       <div class="card-body">
         <h2 class="review-card-title text-center" th:text="#{main.review.summary.title(${review.year()})}">Dein 2026 auf einen Blick</h2>
-        <dl class="review-summary-list">
-          <th:block th:each="card : ${review.cards()}">
-            <dt th:text="${@reviewViewHelper.title(card)}">Deine Nummer 1</dt>
-            <dd th:text="${@reviewViewHelper.headline(card)}">ABC-12</dd>
-          </th:block>
-        </dl>
+        <dl th:replace="~{:: reviewSummary}"></dl>
         <p class="text-secondary text-center mb-0" th:text="#{main.review.summary.text}">Danke für dein Jahr. Bis zum nächsten!</p>
       </div>
     </article>
   </div>
+
+  <!--/* Die Story: ein Schritt je Karte, davor die Begruessung, danach das Jahr auf einen Blick. Die
+         Zeilen eines Schritts tragen data-step und laufen in dieser Reihenfolge ein. Die Fortschritts-
+         leiste hat ein Segment je Schritt. */-->
+  <dialog th:unless="${review.empty}" class="review-story" data-review-story
+          th:aria-label="#{main.review.story.aria(${review.year()})}"
+          th:with="firstname=${@authorizedEmployee.firstname}">
+    <div class="review-story-progress" aria-hidden="true">
+      <span class="review-story-segment"></span>
+      <span th:each="card : ${review.cards()}" class="review-story-segment"></span>
+      <span class="review-story-segment"></span>
+    </div>
+    <button type="button" class="review-story-close" data-review-story-close th:aria-label="#{main.button.close}">
+      <i class="ti ti-x" aria-hidden="true"></i>
+    </button>
+
+    <section class="review-slide" data-review-slide hidden style="--review-color: var(--tblr-primary)">
+      <div class="review-slide-body">
+        <p class="review-slide-title" data-step th:text="#{main.review.intro.eyebrow}">Dein Jahresrückblick</p>
+        <h2 class="review-slide-headline" data-step th:text="#{main.review.intro.title(${firstname}, ${review.year()})}">Hallo Max, das war dein 2026</h2>
+        <p class="review-slide-text" data-step th:text="#{main.review.intro.text}">Ein Blick zurück auf dein Jahr in Salat – nur für dich.</p>
+        <p class="review-slide-hint" data-step th:text="#{main.review.story.hint}">Tippen oder wischen, um weiterzublättern</p>
+      </div>
+    </section>
+
+    <section th:each="card : ${review.cards()}" class="review-slide" data-review-slide hidden
+             th:with="definition=${card.definition()}"
+             th:style="${'--review-color: var(--tblr-' + definition.color() + ')'}">
+      <div class="review-slide-body">
+        <div class="review-slide-icon" data-step><i th:class="${'ti ti-' + definition.icon()}" aria-hidden="true"></i></div>
+        <p class="review-slide-title" data-step th:text="${@reviewViewHelper.title(card)}">Deine Nummer 1</p>
+        <p class="review-slide-headline" data-step th:text="${@reviewViewHelper.headline(card)}">ABC-12</p>
+        <p class="review-slide-text" data-step th:text="${@reviewViewHelper.text(card)}">Darauf hast du 312-mal gebucht.</p>
+        <ol th:replace="~{:: reviewItems(${card})}"></ol>
+      </div>
+    </section>
+
+    <section class="review-slide review-slide-summary" data-review-slide hidden style="--review-color: var(--tblr-primary)">
+      <div class="review-slide-body">
+        <p class="review-slide-title" data-step th:text="#{main.review.summary.title(${review.year()})}">Dein 2026 auf einen Blick</p>
+        <dl th:replace="~{:: reviewSummary}"></dl>
+        <p class="review-slide-text" data-step th:text="#{main.review.summary.text}">Danke für dein Jahr. Bis zum nächsten!</p>
+        <button type="button" class="btn btn-light btn-lg mt-3" data-step data-review-story-close
+                th:text="#{main.review.story.done}">Zur Übersicht</button>
+      </div>
+    </section>
+
+    <div class="review-story-nav" aria-hidden="true">
+      <button type="button" class="review-story-arrow" data-review-story-prev tabindex="-1"><i class="ti ti-chevron-left"></i></button>
+      <button type="button" class="review-story-arrow" data-review-story-next tabindex="-1"><i class="ti ti-chevron-right"></i></button>
+    </div>
+  </dialog>
+
+  <!--/* Die Zeilen einer Karte, in Story und Uebersicht dieselben. th:replace laeuft vor th:if, deshalb
+         der Block um die Medaille. th:remove um die Fragmente: sie werden nur eingesetzt, nicht an
+         Ort und Stelle gerendert. */-->
+  <th:block th:remove="all">
+  <ol th:fragment="reviewItems(card)" th:unless="${#lists.isEmpty(card.items())}" class="review-items list-unstyled text-start" data-step>
+    <li th:each="item : ${card.items()}" class="review-item">
+      <th:block th:if="${item.medal() != null}">
+        <span th:replace="~{achievement/medal :: medal(${item.medal().pictogram()}, ${item.medal().tier()}, ${item.medal().plate()}, false)}"></span>
+      </th:block>
+      <span class="review-item-body">
+        <span class="review-item-label" th:text="${item.label()}">ABC-12 - Wartung und Betrieb</span>
+        <span th:if="${item.detail() != null}" class="review-item-detail" th:text="${item.detail()}">Kunde A</span>
+      </span>
+      <span th:if="${item.value() != null}" class="review-item-value" th:text="${item.value()}">312</span>
+    </li>
+  </ol>
+
+  <dl th:fragment="reviewSummary" class="review-summary-list" data-step>
+    <th:block th:each="card : ${review.cards()}">
+      <dt th:text="${@reviewViewHelper.title(card)}">Deine Nummer 1</dt>
+      <dd th:text="${@reviewViewHelper.headline(card)}">ABC-12</dd>
+    </th:block>
+  </dl>
+  </th:block>
 </main>
 </html>
