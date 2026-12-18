@@ -145,7 +145,7 @@ class JiraReplicationConfigControllerOAuthTest {
 
   private static JiraReplicationConfigInfo info() {
     return new JiraReplicationConfigInfo(7L, "Alpha", 1L, null, "ALPHA", "https://example.atlassian.net",
-        JiraApiFlavor.CLOUD, JiraAuthMethod.OAUTH, null, "project = ALPHA", null, null, null, 100, true, false, null,
+        JiraApiFlavor.CLOUD, JiraAuthMethod.OAUTH, null, "project = ALPHA", null, null, null, null, 100, true, false, null,
         false, null, true, null);
   }
 }

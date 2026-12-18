@@ -38,6 +38,7 @@ import de.hbt.salat.common.exception.ErrorCode;
 import de.hbt.salat.common.exception.InvalidDataException;
 import de.hbt.salat.common.util.DateUtils;
 import de.hbt.salat.jira.configuration.JiraSwitch;
+import de.hbt.salat.jira.domain.ExcludedTicketKeys;
 import de.hbt.salat.jira.domain.JiraApiFlavor;
 import de.hbt.salat.jira.domain.JiraAuthMethod;
 import de.hbt.salat.jira.domain.JiraFieldCatalog;
@@ -321,6 +322,7 @@ public class JiraReplicationConfigService {
     applyJql(data, config);
     config.setParentFieldNames(trimToNull(data.parentFieldNames()));
     applyFieldNames(data, config);
+    applyExcludedTicketKeys(data, config);
     config.setPageSize(data.pageSize());
     config.setEnabled(data.enabled());
     applyWorklogSync(data, config);
@@ -412,6 +414,21 @@ public class JiraReplicationConfigService {
   }
 
   /**
+   * Changing the excluded tickets resets the watermark (#1630). A ticket excluded is removed by the
+   * next run whatever its watermark; one let back in, though, would only arrive once edited in JIRA,
+   * because the search from the watermark asks for the changed tickets alone. The field help says so.
+   */
+  private void applyExcludedTicketKeys(JiraReplicationConfigData data, JiraReplicationConfig config) {
+    var excluded = ExcludedTicketKeys.normalise(data.excludedTicketKeys());
+    if (!Objects.equals(excluded, config.getExcludedTicketKeys())) {
+      log.info("Excluded tickets of JIRA replication {} changed to {}, resetting the watermark so the "
+          + "next run fetches everything the JQL matches", config.getName(), excluded);
+      config.setLastMaxUpdated(null);
+    }
+    config.setExcludedTicketKeys(excluded);
+  }
+
+  /**
    * @return the sign of the scope as the order tree carries it now, for the log
    */
   private String validate(Long id, JiraReplicationConfigData data) {
@@ -432,6 +449,8 @@ public class JiraReplicationConfigService {
     }
     // The replication insists on a JQL query, so a config without one can only ever fail.
     requireText(data.jql(), JI_REPLICATION_JQL_REQUIRED);
+    // Every entry has to be an issue key (#1630); the shape is checked here, the value stored in apply.
+    ExcludedTicketKeys.normalise(data.excludedTicketKeys());
     var location = checkScopeExists(data);
 
     var baseUrl = data.baseUrl().trim().toLowerCase();

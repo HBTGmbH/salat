@@ -1186,6 +1186,72 @@ class JiraReplicationServiceTest {
     return scope;
   }
 
+  /**
+   * An issue the configuration excludes (#1630) is not taken over, whatever the watermark, and the
+   * run counts it; its stored copy from before the exclusion is removed in the same run.
+   */
+  @Test
+  void anExcludedIssueIsNeitherWrittenNorKeptEvenFromTheWatermark() {
+    JiraReplicationConfig config = createIncrementalReplicationConfig();
+    config.setExcludedTicketKeys("mock-1");
+    when(configRepo.findById(config.getId())).thenReturn(Optional.of(config));
+    when(searchClient.search(any())).thenReturn(issues(mockIssue(), otherIssue()));
+    var excludedCopy = stored(1001L, "MOCK-1");
+    var kept = stored(1003L, "MOCK-3");
+    when(ticketRepo.findInScope(ORDER, null)).thenReturn(List.of(excludedCopy, kept));
+
+    jiraReplicationService.runReplication(config.getId());
+
+    assertThat(savedTicket().getKey()).isEqualTo("MOCK-3");
+    assertThat(removedTickets()).containsExactly(excludedCopy);
+  }
+
+  /** Only its own tickets go (#1386): one by hand or of another replication keeps the excluded key. */
+  @Test
+  void anExcludedKeyRemovesOnlyTheTicketsOfThisReplication() {
+    JiraReplicationConfig config = createIncrementalReplicationConfig();
+    config.setExcludedTicketKeys("MOCK-2,MOCK-3");
+    when(configRepo.findById(config.getId())).thenReturn(Optional.of(config));
+    when(searchClient.search(any())).thenReturn(issues());
+    var ofAnother = stored(1002L, "MOCK-2");
+    ofAnother.setReplication(replicationWithId(2L));
+    var byHand = byHand("MOCK-3");
+    when(ticketRepo.findInScope(ORDER, null)).thenReturn(List.of(ofAnother, byHand));
+
+    jiraReplicationService.runReplication(config.getId());
+
+    verifyNothingRemoved();
+  }
+
+  /**
+   * The children of an excluded ticket are roots (#1630): the stored child loses its parent and its
+   * inherited values in this very run, and an issue read from JIRA naming the excluded ticket as its
+   * parent is stored without one.
+   */
+  @Test
+  void theChildrenOfAnExcludedTicketBecomeRoots() {
+    JiraReplicationConfig config = createIncrementalReplicationConfig();
+    config.setExcludedTicketKeys("MOCK-9");
+    config.setInheritedFieldNames("customfield_10123");
+    when(configRepo.findById(config.getId())).thenReturn(Optional.of(config));
+    when(searchClient.search(any())).thenReturn(issues(issue(1001L, "MOCK-1", Map.of("parent", Map.of("key", "MOCK-9")))));
+    var parent = ticket("MOCK-9", null, Map.of("customfield_10123", "Wartung"));
+    parent.setJiraId(1009L);
+    var storedChild = ticket("MOCK-2", "MOCK-9", Map.of());
+    storedChild.setJiraId(1002L);
+    when(ticketRepo.findInScope(ORDER, null)).thenReturn(List.of(parent, storedChild));
+
+    jiraReplicationService.runReplication(config.getId());
+
+    assertThat(removedTickets()).containsExactly(parent);
+    assertNull(storedChild.getParentKey());
+    assertNull(storedChild.getCustomFieldsEffective());
+    assertEquals("MOCK-2", storedChild.getTopLevelKey());
+    var written = savedTicket();
+    assertEquals("MOCK-1", written.getKey());
+    assertNull(written.getParentKey());
+  }
+
   /** The tickets the run deleted, in one call. */
   @SuppressWarnings("unchecked")
   private List<JiraTicket> removedTickets() {

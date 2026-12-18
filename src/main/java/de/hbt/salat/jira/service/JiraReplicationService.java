@@ -34,6 +34,7 @@ import de.hbt.salat.auth.domain.Authorized;
 import de.hbt.salat.common.exception.ErrorCodeException;
 import de.hbt.salat.common.util.DateTimeUtils;
 import de.hbt.salat.jira.configuration.JiraSwitch;
+import de.hbt.salat.jira.domain.ExcludedTicketKeys;
 import de.hbt.salat.jira.domain.JiraAuthMethod;
 import de.hbt.salat.jira.domain.JiraFieldConfig;
 import de.hbt.salat.jira.domain.JiraReplicationConfig;
@@ -205,7 +206,7 @@ public class JiraReplicationService {
     var tickets = readTickets(cfg, credentials, steps);
     var worklogs = writeWorklogs(cfg, credentials, steps);
     return new JiraReplicationResult(tickets.fetched(), tickets.written(), tickets.failed(), tickets.skipped(),
-        tickets.skippedTickets(), worklogs.error(), worklogs.failed());
+        tickets.skippedTickets(), tickets.excluded(), worklogs.error(), worklogs.failed());
   }
 
   /**
@@ -236,8 +237,10 @@ public class JiraReplicationService {
         .ticketsFailed(reading.failed())
         .ticketsSkipped(reading.skipped())
         .ticketsRemoved(reading.removed())
+        .ticketsExcluded(reading.excluded())
         .parentChainsResolved(reading.parentChainsResolved())
-        .message(JiraReplicationResult.ticketRemarks(reading.failed(), reading.skipped(), reading.skippedTickets()))
+        .message(JiraReplicationResult.ticketRemarks(reading.failed(), reading.skipped(), reading.skippedTickets(),
+            reading.excluded()))
         .build());
     return reading;
   }
@@ -328,7 +331,7 @@ public class JiraReplicationService {
 
   /** What reading the tickets did. */
   private record TicketReading(int fetched, int written, int failed, int skipped, List<String> skippedTickets,
-                               int removed, int parentChainsResolved) {
+                               int removed, int excluded, int parentChainsResolved) {
 
   }
 
@@ -376,6 +379,10 @@ public class JiraReplicationService {
     // delivering the same tickets into one scope is a JQL to correct.
     int skipped = 0;
     var skippedTickets = new ArrayList<String>();
+    // The tickets the configuration excludes (#1630): not taken over, whatever the watermark, and no
+    // parent for anybody. Counted, so that the run says what it left out.
+    var excluded = ExcludedTicketKeys.of(cfg.getExcludedTicketKeys());
+    int excludedCount = 0;
     // The parents the tickets of this run name by id (#1392), by ticket key: translated once the run
     // has stored every ticket an id may name.
     var parentIdsToTranslate = new HashMap<String, List<JiraParentReference>>();
@@ -408,11 +415,17 @@ public class JiraReplicationService {
         if (issue.getFields() != null) answeredFields.addAll(issue.getFields().keySet());
         long jiraId = Long.parseLong(issue.getId());
         if (seenJiraIds != null) seenJiraIds.add(jiraId);
-        var upsert = upsertIfChanged(cfg, fieldConfig, jiraId, issue, skippedTickets, parentIdsToTranslate);
-        if (upsert == Upsert.WRITTEN) {
-          processed++;
-        } else if (upsert == Upsert.SKIPPED) {
-          skipped++;
+        if (excluded.contains(issue.getKey())) {
+          // Left out on purpose; its own removal below takes care of a copy from before the exclusion.
+          // Its timestamp still moves the watermark: it was handled, there is nothing to fetch again.
+          excludedCount++;
+        } else {
+          var upsert = upsertIfChanged(cfg, fieldConfig, jiraId, issue, skippedTickets, parentIdsToTranslate, excluded);
+          if (upsert == Upsert.WRITTEN) {
+            processed++;
+          } else if (upsert == Upsert.SKIPPED) {
+            skipped++;
+          }
         }
         var updated = toDateTime(getString(issue.getFields(), "updated"));
         if (updated != null && (newMax == null || updated.isAfter(newMax))) newMax = updated;
@@ -435,8 +448,10 @@ public class JiraReplicationService {
     // passes values on in this very run.
     var tickets = new ArrayList<>(ticketRepo.findInScope(cfg.getCustomerorderId(), cfg.getSuborderId()));
     int removed = seenJiraIds != null ? removeUnseenTickets(cfg, scopeSign, tickets, seenJiraIds, failed) : 0;
+    removeExcludedTickets(cfg, scopeSign, tickets, excluded);
 
-    var reparented = translateParentIds(cfg, tickets, parentIdsToTranslate);
+    var reparented = new ArrayList<>(translateParentIds(cfg, tickets, parentIdsToTranslate));
+    reparented.addAll(releaseFromExcludedParents(tickets, excluded));
     int parentChainsResolved = resolveParentChains(cfg, scopeSign, tickets, reparented);
 
     // Update last_max_updated if progressed - but never past an issue this run failed to store
@@ -449,7 +464,8 @@ public class JiraReplicationService {
     warnAboutFailedIssues(cfg, failed, advanced, newMax);
 
     log.info("Finished JIRA replication: name={}, processed={} (updated/inserted)", cfg.getName(), processed);
-    return new TicketReading(fetched, processed, failed, skipped, skippedTickets, removed, parentChainsResolved);
+    return new TicketReading(fetched, processed, failed, skipped, skippedTickets, removed, excludedCount,
+        parentChainsResolved);
   }
 
   /**
@@ -490,6 +506,46 @@ public class JiraReplicationService {
     log.info("Removed {} tickets of scope {} no longer matched by the JQL of replication {}",
         unseen.size(), scopeSign, cfg.getName());
     return unseen.size();
+  }
+
+  /**
+   * Removes the tickets of this replication the configuration excludes (#1630), in every run - a key
+   * excluded after it was replicated is gone with the next run, whatever the watermark. Only its own
+   * tickets, as with the ones no longer matched: one maintained by hand or by another replication is
+   * not this run's to remove. Dropped from {@code tickets} as well, before the parent chains are
+   * resolved, so that an excluded parent passes nothing on in this very run.
+   */
+  private void removeExcludedTickets(JiraReplicationConfig cfg, String scopeSign, List<JiraTicket> tickets,
+                                     ExcludedTicketKeys excluded) {
+    if (excluded.isEmpty()) return;
+    var gone = tickets.stream()
+        .filter(ticket -> isMaintainedBy(ticket, cfg) && excluded.contains(ticket.getKey()))
+        .toList();
+    if (gone.isEmpty()) return;
+    ticketRepo.deleteAll(gone);
+    tickets.removeAll(gone);
+    log.info("Removed {} tickets of scope {} excluded by the configuration of replication {}: {}",
+        gone.size(), scopeSign, cfg.getName(), gone.stream().map(JiraTicket::getKey).toList());
+  }
+
+  /**
+   * The children of an excluded ticket become roots (#1630): a parent reference to an excluded key is
+   * none, for every ticket of the scope - the hierarchy is derived, and it is derived without the
+   * excluded ticket. {@link #extractParentReferences} does the same for what the run reads from JIRA;
+   * this covers what was stored before the exclusion, or by somebody else.
+   *
+   * @return the tickets whose parent was cleared, to be saved
+   */
+  private static List<JiraTicket> releaseFromExcludedParents(List<JiraTicket> tickets, ExcludedTicketKeys excluded) {
+    if (excluded.isEmpty()) return List.of();
+    var released = new ArrayList<JiraTicket>();
+    for (var ticket : tickets) {
+      if (excluded.contains(ticket.getParentKey())) {
+        ticket.setParentKey(null);
+        released.add(ticket);
+      }
+    }
+    return released;
   }
 
   /**
@@ -670,7 +726,8 @@ public class JiraReplicationService {
    */
   private Upsert upsertIfChanged(JiraReplicationConfig cfg, JiraFieldConfig fieldConfig, long jiraId,
                                  JiraIssue issue, List<String> skippedTickets,
-                                 Map<String, List<JiraParentReference>> parentIdsToTranslate) {
+                                 Map<String, List<JiraParentReference>> parentIdsToTranslate,
+                                 ExcludedTicketKeys excluded) {
     // Its own ticket by the JIRA id, otherwise the ticket of the scope with the key, otherwise one
     // nobody maintains with the JIRA id (#1386). A JIRA id is unique per replication, not per scope:
     // another replication of the scope may read another JIRA instance with the same numeric ids. A
@@ -727,7 +784,7 @@ public class JiraReplicationService {
 
     // A key is final. An id waits for the end of the run, and until then the column holds the id: a
     // run aborted in between leaves a parent that is no key, and the next run writes the ticket again.
-    var parentReferences = extractParentReferences(cfg, fields);
+    var parentReferences = extractParentReferences(cfg, fields, excluded);
     t.setParentKey(untranslatedParent(parentReferences, issue.getKey()));
     if (parentReferences.stream().anyMatch(reference -> !reference.isByKey())) {
       parentIdsToTranslate.put(issue.getKey(), parentReferences);
@@ -800,7 +857,8 @@ public class JiraReplicationService {
    * first, then the configured parent fields in their order. Each is read as
    * {@link JiraParentReference#of} reads it — a key, an id, or an object with either.
    */
-  private static List<JiraParentReference> extractParentReferences(JiraReplicationConfig cfg, Map<String, Object> fields) {
+  private static List<JiraParentReference> extractParentReferences(JiraReplicationConfig cfg, Map<String, Object> fields,
+                                                                   ExcludedTicketKeys excluded) {
     var references = new ArrayList<JiraParentReference>();
     JiraParentReference.of(fields.get("parent")).ifPresent(references::add);
     if (cfg.getParentFieldNames() != null && !cfg.getParentFieldNames().isBlank()) {
@@ -810,6 +868,9 @@ public class JiraReplicationService {
         JiraParentReference.of(fields.get(trimmed)).ifPresent(references::add);
       }
     }
+    // A reference to an excluded ticket is none (#1630): the children of an excluded ticket are roots.
+    // One by id is left to the end of the run, where it names no ticket and the next reference counts.
+    references.removeIf(reference -> reference.isByKey() && excluded.contains(reference.asStored()));
     return references;
   }
 

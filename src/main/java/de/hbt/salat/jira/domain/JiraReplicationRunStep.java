@@ -101,6 +101,10 @@ public class JiraReplicationRunStep {
   @Column(name = "tickets_removed")
   private Integer ticketsRemoved;
 
+  /** Issues the configuration excludes (#1630): not taken over, and removed where already replicated. */
+  @Column(name = "tickets_excluded")
+  private Integer ticketsExcluded;
+
   /** Tickets whose parent, top-level key or inherited fields changed and were written again. */
   @Column(name = "parent_chains_resolved")
   private Integer parentChainsResolved;

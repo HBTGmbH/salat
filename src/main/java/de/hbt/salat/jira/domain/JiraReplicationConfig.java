@@ -119,6 +119,13 @@ public class JiraReplicationConfig extends AuditedEntity {
   @Column(name = "inherited_field_names")
   private String inheritedFieldNames;
 
+  /**
+   * Comma separated issue keys the replication leaves out (#1630): not taken over, removed where
+   * already replicated, and no parent for anybody — see {@link ExcludedTicketKeys}.
+   */
+  @Column(name = "excluded_ticket_keys")
+  private String excludedTicketKeys;
+
   @Column(name = "page_size")
   private Integer pageSize;
 

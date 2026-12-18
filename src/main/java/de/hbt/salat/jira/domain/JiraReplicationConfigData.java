@@ -18,6 +18,7 @@ import java.time.LocalDate;
  *     {@code null} for the whole order (#1025, #1322)
  * @param additionalFieldNames comma separated JIRA response keys to replicate in addition (#881)
  * @param inheritedFieldNames comma separated response keys resolved along the parent chain (#881)
+ * @param excludedTicketKeys issue keys the replication leaves out, as typed (#1630)
  * @param worklogSyncEnabled whether the run writes the booked hours back as worklogs (#1007)
  * @param worklogSyncFrom first day the worklog sync covers; filled with today when the switch is
  *     turned on without one, so switching it on never writes the whole history at once
@@ -36,6 +37,7 @@ public record JiraReplicationConfigData(
     String parentFieldNames,
     String additionalFieldNames,
     String inheritedFieldNames,
+    String excludedTicketKeys,
     Integer pageSize,
     boolean enabled,
     boolean worklogSyncEnabled,

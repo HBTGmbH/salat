@@ -300,6 +300,7 @@ public enum ErrorCode {
   JI_REPLICATION_OAUTH_TOKEN_REQUEST_FAILED("JI-0053", "the oauth provider refused the token request"),
   JI_DISABLED("JI-0054", "the jira connection is switched off in this environment"),
   JI_REPLICATION_DISABLED("JI-0055", "the jira replication is switched off"),
+  JI_REPLICATION_EXCLUDED_KEY_INVALID("JI-0056", "an excluded ticket is no issue key"),
 
   RP_REPORT_PARAMETERS_MISSING("RP-0003", "the report needs parameters that were not given"),
   RP_REPORT_PARAMETER_INVALID("RP-0004", "a report parameter cannot be interpreted as its type"),
