@@ -39,6 +39,7 @@ import java.util.regex.Pattern;
 final class BookingReviewCards {
 
   static final int TOP_ORDERS_SHOWN = 3;
+  static final int TOP_TICKETS_SHOWN = 3;
   static final int MIN_WORD_LENGTH = 4;
   static final int MIN_WORD_COUNT = 3;
   /** A description is quoted at most this long; a longer one is cut with an ellipsis. */
@@ -111,11 +112,15 @@ final class BookingReviewCards {
     return Optional.of(ReviewCard.of(VARIETY, List.of(suborders), List.of(orders, customers)));
   }
 
-  /** The word used most in the descriptions, and the longest description itself, with its day and order. */
+  /**
+   * The word used most in the descriptions, the longest word, and the longest description itself, with
+   * its day and order.
+   */
   static Optional<ReviewCard> wordOfYear(List<ReviewBooking> standard) {
     var counts = new HashMap<String, Long>();
     var spellings = new HashMap<String, Map<String, Long>>();
     ReviewBooking longest = null;
+    String longestWord = "";
     for (var booking : standard) {
       var description = booking.taskdescription();
       if (description == null || description.isBlank()) {
@@ -125,6 +130,10 @@ final class BookingReviewCards {
         longest = booking;
       }
       for (var token : NOT_A_LETTER.split(TICKET_KEY.matcher(description).replaceAll(" "))) {
+        if (token.length() > longestWord.length()
+            || token.length() == longestWord.length() && token.compareTo(longestWord) < 0) {
+          longestWord = token;
+        }
         var word = token.toLowerCase(Locale.ROOT);
         if (word.length() < MIN_WORD_LENGTH || STOPWORDS.contains(word)) {
           continue;
@@ -137,22 +146,29 @@ final class BookingReviewCards {
         .filter(entry -> entry.getValue() >= MIN_WORD_COUNT)
         .min(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()));
     var longestBooking = longest;
+    var longestToken = longestWord;
     return top.map(entry -> new ReviewCard(WORD_OF_YEAR, List.of(usualSpelling(spellings.get(entry.getKey()))),
-        List.of(entry.getValue(), longestBooking.taskdescription().strip().length()),
+        List.of(entry.getValue(), longestBooking.taskdescription().strip().length(), longestToken, longestToken.length()),
         List.of(ReviewCard.Item.of("„" + longestBooking.taskdescription().strip() + "“",
             DateUtils.format(longestBooking.day(), DATE_PATTERN) + " · " + orderLabel(longestBooking), null))));
   }
 
-  /** How many different tickets the bookings named, and the one named most. */
-  static Optional<ReviewCard> tickets(List<String> references) {
+  /**
+   * How many different tickets the bookings named, and the ones named most, each with its title where
+   * the ticket is known - by its key as typed, in upper case, as the ticket list compares.
+   */
+  static Optional<ReviewCard> tickets(List<String> references, Map<String, String> titlesByKey) {
     if (references.isEmpty()) {
       return Optional.empty();
     }
     var counts = references.stream().collect(groupingBy(reference -> reference, counting()));
-    var top = counts.entrySet().stream()
-        .min(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
-        .orElseThrow();
-    return Optional.of(ReviewCard.of(TICKETS, List.of(counts.size()), List.of(top.getKey(), top.getValue())));
+    var items = counts.entrySet().stream()
+        .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+        .limit(TOP_TICKETS_SHOWN)
+        .map(entry -> ReviewCard.Item.of(entry.getKey(), titlesByKey.get(entry.getKey().toUpperCase(Locale.ROOT)),
+            String.valueOf(entry.getValue())))
+        .toList();
+    return Optional.of(new ReviewCard(TICKETS, List.of(counts.size()), List.of(), items));
   }
 
   /**
