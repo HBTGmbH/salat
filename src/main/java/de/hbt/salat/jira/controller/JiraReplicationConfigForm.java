@@ -45,6 +45,9 @@ public class JiraReplicationConfigForm {
   private String parentFieldNames;
   private String additionalFieldNames;
   private String inheritedFieldNames;
+
+  /** Issue keys the replication leaves out (#1630), separated by commas or line breaks. */
+  private String excludedTicketKeys;
   private Integer pageSize;
 
   /** A new replication is switched on, otherwise creating it would have no visible effect. */
@@ -84,6 +87,7 @@ public class JiraReplicationConfigForm {
     form.setParentFieldNames(info.parentFieldNames());
     form.setAdditionalFieldNames(info.additionalFieldNames());
     form.setInheritedFieldNames(info.inheritedFieldNames());
+    form.setExcludedTicketKeys(info.excludedTicketKeys());
     form.setPageSize(info.pageSize());
     form.setEnabled(info.enabled());
     form.setWorklogSyncEnabled(info.worklogSyncEnabled());

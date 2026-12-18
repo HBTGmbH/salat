@@ -47,7 +47,7 @@ class JiraReplicationResultTest {
   }
 
   private static JiraReplicationResult result(int failed, String worklogSyncError, int failedWorklogs) {
-    return new JiraReplicationResult(5, 4, failed, 0, List.of(), worklogSyncError, failedWorklogs);
+    return new JiraReplicationResult(5, 4, failed, 0, List.of(), 0, worklogSyncError, failedWorklogs);
   }
 
 }

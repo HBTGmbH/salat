@@ -511,7 +511,7 @@ class JiraReplicationConfigServiceTest {
   @Test
   void a_replication_without_a_jql_query_could_only_ever_fail() {
     var withoutJql = new JiraReplicationConfigData("Alpha", ALPHA, null, "https://jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "  ", null, null, null, null, true, false, null, false);
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "  ", null, null, null, null, null, true, false, null, false);
 
     assertThatThrownBy(() -> classUnderTest.create(withoutJql))
         .isInstanceOf(InvalidDataException.class)
@@ -522,7 +522,7 @@ class JiraReplicationConfigServiceTest {
   @Test
   void a_base_url_without_a_scheme_is_rejected() {
     var badUrl = new JiraReplicationConfigData("Alpha", ALPHA, null, "jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "project = ALPHA", null, null, null, null, true, false, null, false);
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "project = ALPHA", null, null, null, null, null, true, false, null, false);
 
     assertThatThrownBy(() -> classUnderTest.create(badUrl))
         .isInstanceOf(InvalidDataException.class)
@@ -533,7 +533,7 @@ class JiraReplicationConfigServiceTest {
   @Test
   void a_page_size_of_zero_or_less_is_rejected() {
     var zeroPageSize = new JiraReplicationConfigData("Alpha", ALPHA, null, "https://jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "project = ALPHA", null, null, null, 0, true, false, null, false);
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "project = ALPHA", null, null, null, null, 0, true, false, null, false);
 
     assertThatThrownBy(() -> classUnderTest.create(zeroPageSize))
         .isInstanceOf(InvalidDataException.class)
@@ -545,7 +545,7 @@ class JiraReplicationConfigServiceTest {
   void a_missing_flavor_is_stored_as_server() {
     // What a row without an explicit flavor has always meant.
     classUnderTest.create(new JiraReplicationConfigData("Alpha", ALPHA, null, "https://jira.example.com",
-        null, null, "jira-user", "token", "project = ALPHA", null, null, null, null, true, false, null, false));
+        null, null, "jira-user", "token", "project = ALPHA", null, null, null, null, null, true, false, null, false));
 
     assertThat(saved().getApiFlavor()).isEqualTo(JiraApiFlavor.SERVER);
   }
@@ -799,6 +799,40 @@ class JiraReplicationConfigServiceTest {
     assertThat(saved().getLastMaxUpdated()).isNull();
     assertThat(saved().getAdditionalFieldNames()).isEqualTo("customfield_10123");
     assertThat(saved().getInheritedFieldNames()).isEqualTo("customfield_10123");
+  }
+
+  @Test
+  void changing_the_excluded_tickets_resets_the_watermark_and_stores_them_normalised() {
+    // A ticket let back in would otherwise only arrive once edited in JIRA (#1630).
+    var stored = existingConfig();
+    stored.setLastMaxUpdated(LocalDateTime.of(2026, 6, 1, 8, 0));
+    when(configRepository.findById(ID)).thenReturn(Optional.of(stored));
+
+    classUnderTest.update(ID, withExcludedTickets(" alpha-12,\nALPHA-340 "));
+
+    assertThat(saved().getLastMaxUpdated()).isNull();
+    assertThat(saved().getExcludedTicketKeys()).isEqualTo("ALPHA-12,ALPHA-340");
+  }
+
+  @Test
+  void an_edit_that_leaves_the_excluded_tickets_alone_keeps_the_watermark() {
+    var watermark = LocalDateTime.of(2026, 6, 1, 8, 0);
+    var stored = existingConfig();
+    stored.setExcludedTicketKeys("ALPHA-12");
+    stored.setLastMaxUpdated(watermark);
+    when(configRepository.findById(ID)).thenReturn(Optional.of(stored));
+
+    classUnderTest.update(ID, withExcludedTickets("alpha-12"));
+
+    assertThat(saved().getLastMaxUpdated()).isEqualTo(watermark);
+  }
+
+  @Test
+  void an_excluded_entry_that_is_no_issue_key_is_refused() {
+    assertThatThrownBy(() -> classUnderTest.create(withExcludedTickets("ALPHA-12, nonsense")))
+        .isInstanceOf(InvalidDataException.class)
+        .extracting(ex -> firstCode((ErrorCodeException) ex))
+        .isEqualTo(ErrorCode.JI_REPLICATION_EXCLUDED_KEY_INVALID);
   }
 
   @Test
@@ -1086,12 +1120,18 @@ class JiraReplicationConfigServiceTest {
 
   private static JiraReplicationConfigData withJql(String jql) {
     return new JiraReplicationConfigData("Alpha", ALPHA, null, "https://jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", null, jql, null, null, null, 100, true, false, null, false);
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", null, jql, null, null, null, null, 100, true, false, null, false);
+  }
+
+  private static JiraReplicationConfigData withExcludedTickets(String excluded) {
+    return new JiraReplicationConfigData("Alpha", ALPHA, null, "https://jira.example.com",
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "project = ALPHA", null, null, null, excluded,
+        100, true, false, null, false);
   }
 
   private static JiraReplicationConfigData withFields(String additional, String inherited) {
     return new JiraReplicationConfigData("Alpha", ALPHA, null, "https://jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", null, "project = ALPHA", null, additional, inherited,
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", null, "project = ALPHA", null, additional, inherited, null,
         100, true, false, null, false);
   }
 
@@ -1121,19 +1161,19 @@ class JiraReplicationConfigServiceTest {
 
   private static JiraReplicationConfigData withScope(Long customerorderId, Long suborderId, String password) {
     return new JiraReplicationConfigData("Alpha", customerorderId, suborderId, "https://jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", password, "project = ALPHA", null, null, null, 100, true, false, null, false);
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", password, "project = ALPHA", null, null, null, null, 100, true, false, null, false);
   }
 
   private static JiraReplicationConfigData withWorklogSync(long customerorderId, Long suborderId,
                                                            boolean enabled, LocalDate from) {
     return new JiraReplicationConfigData("Alpha", customerorderId, suborderId, "https://jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "project = ALPHA", null, null, null, 100, true,
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "project = ALPHA", null, null, null, null, 100, true,
         enabled, from, false);
   }
 
   private static JiraReplicationConfigData withInvoiceableOnly(boolean invoiceableOnly) {
     return new JiraReplicationConfigData("Alpha", ALPHA, null, "https://jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "project = ALPHA", null, null, null, 100, true,
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "token", "project = ALPHA", null, null, null, null, 100, true,
         true, LocalDate.of(2026, 1, 1), invoiceableOnly);
   }
 
@@ -1151,13 +1191,13 @@ class JiraReplicationConfigServiceTest {
 
   private static JiraReplicationConfigData data(String password) {
     return new JiraReplicationConfigData("Alpha", ALPHA, null, "https://jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", password, "project = ALPHA", null, null, null, 100, true, false, null, false);
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", password, "project = ALPHA", null, null, null, null, 100, true, false, null, false);
   }
 
   private static JiraReplicationConfigData withAuth(JiraApiFlavor apiFlavor, JiraAuthMethod authMethod,
                                                     String username, String password) {
     return new JiraReplicationConfigData("Alpha", ALPHA, null, "https://jira.example.com", apiFlavor,
-        authMethod, username, password, "project = ALPHA", null, null, null, 100, true, false, null, false);
+        authMethod, username, password, "project = ALPHA", null, null, null, null, 100, true, false, null, false);
   }
 
   /**

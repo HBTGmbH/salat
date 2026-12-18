@@ -7716,3 +7716,40 @@ databaseChangeLog:
             constraintName: fk_customerorder_intermediary_customer
             referencedTableName: customer
             referencedColumnNames: id
+
+  - changeSet:
+      id: 204
+      author: kr
+      comment: Ausgeschlossene Tickets an der JIRA-Replikation (#1630)
+      # Kommagetrennte Issue-Keys wie parent_field_names; die Replikation uebernimmt sie nicht und loescht sie.
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: jira_replication_config
+                columnName: excluded_ticket_keys
+      changes:
+        - addColumn:
+            tableName: jira_replication_config
+            columns:
+              - column:
+                  name: excluded_ticket_keys
+                  type: varchar(2000)
+
+  - changeSet:
+      id: 205
+      author: kr
+      comment: Zaehler der ausgeschlossenen Tickets am Laufschritt (#1630)
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: jira_replication_run_step
+                columnName: tickets_excluded
+      changes:
+        - addColumn:
+            tableName: jira_replication_run_step
+            columns:
+              - column:
+                  name: tickets_excluded
+                  type: int

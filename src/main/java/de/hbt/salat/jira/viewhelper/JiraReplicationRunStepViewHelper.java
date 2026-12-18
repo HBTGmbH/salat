@@ -55,6 +55,7 @@ public record JiraReplicationRunStepViewHelper(Step step, LocalDateTime startedA
     add(counters, "ticketsFailed", step.getTicketsFailed(), true);
     add(counters, "ticketsSkipped", step.getTicketsSkipped(), false);
     add(counters, "ticketsRemoved", step.getTicketsRemoved(), false);
+    add(counters, "ticketsExcluded", step.getTicketsExcluded(), false);
     add(counters, "parentChainsResolved", step.getParentChainsResolved(), false);
     add(counters, "worklogsCreated", step.getWorklogsCreated(), false);
     add(counters, "worklogsUpdated", step.getWorklogsUpdated(), false);

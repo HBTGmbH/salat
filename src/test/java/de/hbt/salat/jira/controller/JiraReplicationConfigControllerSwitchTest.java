@@ -125,7 +125,7 @@ class JiraReplicationConfigControllerSwitchTest {
   /** A server replication with HTTP Basic: the field catalogue has no reason of its own to be blocked. */
   private static JiraReplicationConfigInfo info() {
     return new JiraReplicationConfigInfo(7L, "Alpha", 1L, null, "ALPHA", "https://jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "project = ALPHA", null, null, null, 100, true,
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "project = ALPHA", null, null, null, null, 100, true,
         false, null, false, null, true, null);
   }
 }

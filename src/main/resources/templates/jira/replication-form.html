@@ -219,6 +219,11 @@
         </div>
       </div>
 
+      <!--/* Tickets, die die Replikation auslaesst (#1630): der naechste Lauf uebernimmt sie nicht,
+             loescht sie, wo sie schon repliziert sind, und berechnet die Hierarchie ohne sie. */-->
+      <salat:textarea th:field="*{excludedTicketKeys}" th:label="#{main.jira.replication.field.excludedTicketKeys}"
+                      rows="2" monospace="true" th:helpText="#{main.jira.replication.field.excludedTicketKeys.help}" />
+
       <!--/* Only for a stored replication (#1013): the catalogue is fetched with the credentials of
              the saved row, and the password field is never prefilled, so there is nothing to fetch
              with before the first save. With OAuth (#1417) only once it is connected:

@@ -184,6 +184,7 @@ public class JiraReplicationConfigController {
         form.getParentFieldNames(),
         form.getAdditionalFieldNames(),
         form.getInheritedFieldNames(),
+        form.getExcludedTicketKeys(),
         form.getPageSize(),
         form.isEnabled(),
         form.isWorklogSyncEnabled(),

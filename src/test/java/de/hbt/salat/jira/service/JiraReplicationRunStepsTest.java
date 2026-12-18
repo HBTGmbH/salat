@@ -175,6 +175,19 @@ class JiraReplicationRunStepsTest {
   }
 
   @Test
+  void a_run_counts_the_issues_the_configuration_excludes() {
+    config.setExcludedTicketKeys("ALPHA-1");
+    when(searchClient.search(any())).thenReturn(List.of(issue("1001", "ALPHA-1"), issue("1002", "ALPHA-2")).iterator());
+    when(ticketRepo.findInScope(7L, null)).thenReturn(new ArrayList<>());
+
+    replicationService.continueRun(RUN_ID, REPLICATION_ID);
+
+    assertThat(theOnlyStep().getTicketsExcluded()).isEqualTo(1);
+    assertThat(theOnlyStep().getTicketsWritten()).isEqualTo(1);
+    assertThat(theOnlyStep().getMessage()).contains("1 ausgeschlossen");
+  }
+
+  @Test
   void a_run_without_watermark_counts_the_tickets_it_removes() {
     when(searchClient.search(any())).thenReturn(List.of(issue("1001", "ALPHA-1")).iterator());
     var gone = new JiraTicket();

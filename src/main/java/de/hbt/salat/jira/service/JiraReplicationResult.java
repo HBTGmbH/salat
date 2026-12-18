@@ -18,12 +18,13 @@ import de.hbt.salat.jira.domain.JiraReplicationRun.Status;
  *     and worth a look at the JQL of the two
  * @param skippedTickets the first {@value #SKIPPED_NAMED} of them, each with the replication that
  *     maintains it
+ * @param excluded the issues the configuration excludes (#1630): not taken over, removed where replicated
  * @param worklogSyncError the reason the worklog sync failed after the replication, with the
  *     password taken out — {@code null} when it ran or had nothing to do
  * @param failedWorklogs the single worklogs the sync could not write or delete (#1325)
  */
 public record JiraReplicationResult(int fetched, int written, int failed, int skipped, List<String> skippedTickets,
-    String worklogSyncError, int failedWorklogs) {
+    int excluded, String worklogSyncError, int failedWorklogs) {
 
   /** How many skipped tickets the message names; the run history keeps 4000 characters. */
   public static final int SKIPPED_NAMED = 10;
@@ -47,7 +48,7 @@ public record JiraReplicationResult(int fetched, int written, int failed, int sk
   /** The message of the run, German like every message stored in a run history. */
   public String summary() {
     var summary = new StringBuilder("%d Tickets geholt, %d geschrieben.".formatted(fetched, written));
-    var remarks = ticketRemarks(failed, skipped, skippedTickets);
+    var remarks = ticketRemarks(failed, skipped, skippedTickets, excluded);
     if (remarks != null) {
       summary.append(' ').append(remarks);
     }
@@ -65,7 +66,7 @@ public record JiraReplicationResult(int fetched, int written, int failed, int sk
    * left to another replication; {@code null} when there is nothing. Also the message of the step
    * „Tickets lesen" (#1325).
    */
-  static String ticketRemarks(int failed, int skipped, List<String> skippedTickets) {
+  static String ticketRemarks(int failed, int skipped, List<String> skippedTickets, int excluded) {
     var remarks = new StringBuilder();
     if (failed > 0) {
       remarks.append("%d nicht verarbeitet — der Wasserstand rückt nicht über sie hinaus."
@@ -77,6 +78,12 @@ public record JiraReplicationResult(int fetched, int written, int failed, int sk
       }
       remarks.append("%d übersprungen — eine andere Replikation pflegt sie im selben Bereich, die JQL überschneidet sich: %s%s."
           .formatted(skipped, String.join(", ", skippedTickets), skipped > skippedTickets.size() ? ", …" : ""));
+    }
+    if (excluded > 0) {
+      if (!remarks.isEmpty()) {
+        remarks.append(' ');
+      }
+      remarks.append("%d ausgeschlossen — per Konfiguration der Replikation.".formatted(excluded));
     }
     return remarks.isEmpty() ? null : remarks.toString();
   }

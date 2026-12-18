@@ -136,7 +136,7 @@ class JiraReplicationConfigControllerTest {
 
   private static JiraReplicationConfigInfo info(long customerorderId, Long suborderId) {
     return new JiraReplicationConfigInfo(7L, "Alpha", customerorderId, suborderId, "ALPHA", "https://jira.example.com",
-        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "project = ALPHA", null, null, null, 100, true, false, null, false, null,
+        JiraApiFlavor.SERVER, JiraAuthMethod.BASIC, "jira-user", "project = ALPHA", null, null, null, null, 100, true, false, null, false, null,
         true, null);
   }
 
@@ -146,7 +146,7 @@ class JiraReplicationConfigControllerTest {
 
   private static JiraReplicationConfigInfo oauth(JiraOAuthConnectionInfo connection) {
     return new JiraReplicationConfigInfo(7L, "Alpha", 1L, null, "ALPHA", "https://example.atlassian.net",
-        JiraApiFlavor.CLOUD, JiraAuthMethod.OAUTH, null, "project = ALPHA", null, null, null, 100, true, false, null,
+        JiraApiFlavor.CLOUD, JiraAuthMethod.OAUTH, null, "project = ALPHA", null, null, null, null, 100, true, false, null,
         false, null, true, connection);
   }
 }
