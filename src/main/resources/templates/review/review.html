@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/base}"
+      th:with="section='',sectionTitle=#{main.review.section},title=#{main.review.title(${review.year()})}">
+<head>
+  <title th:text="#{main.review.title(${review.year()})}">Dein Jahr 2026</title>
+</head>
+<main layout:fragment="content">
+  <!--/* Der persoenliche Jahresrueckblick (#1626): eine Erkenntnis je Karte, untereinander wie eine
+         Geschichte, die man herunterliest. Nur die eigenen Daten, kein Vergleich mit anderen. Die
+         Texte loest der ViewHelper auf, weil Schluessel und Argumente von der Karte kommen. Die
+         Karten laufen beim Laden nacheinander ein (salat.css), wer Bewegung abgeschaltet hat, sieht
+         sie sofort. */-->
+  <div class="review" th:with="firstname=${@authorizedEmployee.firstname}">
+    <header class="review-intro text-center">
+      <p class="review-intro-eyebrow" th:text="#{main.review.intro.eyebrow}">Dein Jahresrückblick</p>
+      <h1 class="review-intro-title" th:text="#{main.review.intro.title(${firstname}, ${review.year()})}">Hallo Max, das war dein 2026</h1>
+      <p class="text-secondary" th:text="#{main.review.intro.text}">Ein Blick zurück auf dein Jahr in Salat – nur für dich.</p>
+    </header>
+
+    <div th:if="${review.empty}" class="card review-card">
+      <div class="card-body text-center">
+        <div class="review-card-icon avatar avatar-xl bg-azure-lt"><i class="ti ti-leaf" aria-hidden="true"></i></div>
+        <p class="review-card-text" th:text="#{main.review.empty(${review.year()})}">Für 2026 gibt es noch nichts zurückzublicken.</p>
+      </div>
+    </div>
+
+    <article th:each="card, stat : ${review.cards()}" class="card review-card"
+             th:style="${'--review-delay: ' + (stat.index * 150) + 'ms'}"
+             th:with="definition=${card.definition()}">
+      <div class="card-status-top" th:classappend="${'bg-' + definition.color()}"></div>
+      <div class="card-body text-center">
+        <div class="review-card-icon avatar avatar-xl" th:classappend="${'bg-' + definition.color() + '-lt'}">
+          <i th:class="${'ti ti-' + definition.icon()}" aria-hidden="true"></i>
+        </div>
+        <h2 class="review-card-title" th:text="${@reviewViewHelper.title(card)}">Deine Nummer 1</h2>
+        <p class="review-card-headline" th:text="${@reviewViewHelper.headline(card)}">ABC-12</p>
+        <p class="review-card-text" th:text="${@reviewViewHelper.text(card)}">Darauf hast du 312-mal gebucht.</p>
+        <ol th:unless="${#lists.isEmpty(card.items())}" class="review-items list-unstyled text-start">
+          <li th:each="item : ${card.items()}" class="review-item">
+            <!--/* th:replace laeuft vor th:if; deshalb der Block darum. */-->
+            <th:block th:if="${item.medal() != null}">
+              <span th:replace="~{achievement/medal :: medal(${item.medal().pictogram()}, ${item.medal().tier()}, ${item.medal().plate()}, false)}"></span>
+            </th:block>
+            <span class="review-item-body">
+              <span class="review-item-label" th:text="${item.label()}">ABC-12 - Wartung und Betrieb</span>
+              <span th:if="${item.detail() != null}" class="review-item-detail text-secondary" th:text="${item.detail()}">Kunde A</span>
+            </span>
+            <span th:if="${item.value() != null}" class="review-item-value" th:text="${item.value()}">312</span>
+          </li>
+        </ol>
+      </div>
+    </article>
+
+    <!--/* Die Abschlusskarte fasst die Ueberschriften aller Karten zusammen: das Jahr auf einen Blick. */-->
+    <article th:unless="${review.empty}" class="card review-card review-summary"
+             th:style="${'--review-delay: ' + (#lists.size(review.cards()) * 150) + 'ms'}">
+      <div class="card-status-top bg-primary"></div>
+      <div class="card-body">
+        <h2 class="review-card-title text-center" th:text="#{main.review.summary.title(${review.year()})}">Dein 2026 auf einen Blick</h2>
+        <dl class="review-summary-list">
+          <th:block th:each="card : ${review.cards()}">
+            <dt th:text="${@reviewViewHelper.title(card)}">Deine Nummer 1</dt>
+            <dd th:text="${@reviewViewHelper.headline(card)}">ABC-12</dd>
+          </th:block>
+        </dl>
+        <p class="text-secondary text-center mb-0" th:text="#{main.review.summary.text}">Danke für dein Jahr. Bis zum nächsten!</p>
+      </div>
+    </article>
+  </div>
+</main>
+</html>

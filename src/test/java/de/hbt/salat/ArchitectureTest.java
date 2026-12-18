@@ -415,6 +415,28 @@ public class ArchitectureTest {
       .resideOutsideOfPackage("de.hbt.salat.palette..")
       .should().dependOnClassesThat().resideInAPackage("de.hbt.salat.palette..");
 
+  /**
+   * review puts the personal year review together (#1626) and knows none of the modules whose data
+   * it shows: each of them contributes its cards through {@code ReviewContributor} in
+   * {@code common.review}, the pattern of achievement (ADR-0040) and palette. It imports employee
+   * for one thing: the logged-in person the review is made for.
+   */
+  @ArchTest
+  static final ArchRule reviewShouldAccessCommonAuthEmployeeOnly = priority(HIGH).noClasses().that()
+      .resideInAPackage("de.hbt.salat.review..")
+      .should().dependOnClassesThat(new OnlyOwnDependencyPredicate(
+          "review must only import common, auth, employee",
+          "de.hbt.salat.common.", "de.hbt.salat.auth.", "de.hbt.salat.employee.", "de.hbt.salat.review."));
+
+  /**
+   * The other half (#1626): the modules contribute through {@code common.review} alone and never
+   * import the collector - the same reasoning as for {@link #nothingShouldAccessPalette}.
+   */
+  @ArchTest
+  static final ArchRule nothingShouldAccessReview = priority(HIGH).noClasses().that()
+      .resideOutsideOfPackage("de.hbt.salat.review..")
+      .should().dependOnClassesThat().resideInAPackage("de.hbt.salat.review..");
+
   // settingseditor is an aggregator: it may import from any module.
   // The beFreeOfCycles rule below ensures no other module can accidentally depend back on it.
 

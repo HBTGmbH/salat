@@ -1722,6 +1722,141 @@ body:not(.salat-confirm-ready) button[data-confirm] {
   transform: rotate(-90deg);
 }
 
+/* ===== Jahresrueckblick (#1626) ===== */
+/* Eine schmale Spalte, die man wie eine Geschichte herunterliest: eine Karte je Erkenntnis, mittig,
+   mit einer grossen Zeile. Die Karten laufen beim Laden nacheinander ein; --review-delay setzt
+   jede Karte selbst. Farben nur aus Tabler-Tokens: die Tönung sitzt am Symbol und am Streifen oben,
+   die Schrift bleibt in der Farbe der Seite, damit der Kontrast der von Tabler ist. */
+.review {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.review-intro {
+  padding: 1rem 0 2rem;
+}
+
+.review-intro-eyebrow {
+  margin-bottom: .25rem;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--tblr-secondary);
+}
+
+.review-intro-title {
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: .5rem;
+}
+
+.review-card {
+  margin-bottom: 1.5rem;
+  animation: review-card-in .6s ease-out both;
+  animation-delay: var(--review-delay, 0ms);
+}
+
+.review-card .card-body {
+  padding: 2rem 1.5rem;
+}
+
+.review-card-icon {
+  margin: 0 auto 1rem;
+}
+
+.review-card-title {
+  margin-bottom: .75rem;
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--tblr-secondary);
+}
+
+.review-card-headline {
+  margin-bottom: .5rem;
+  font-size: clamp(2rem, 7vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.review-card-text {
+  margin-bottom: 0;
+  font-size: 1.0625rem;
+}
+
+.review-items {
+  margin: 1.5rem auto 0;
+  max-width: 28rem;
+}
+
+.review-item {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .5rem 0;
+  border-top: 1px solid var(--tblr-border-color);
+}
+
+.review-item-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.review-item-label {
+  display: block;
+  font-weight: 600;
+}
+
+.review-item-detail {
+  display: block;
+  font-size: .875rem;
+}
+
+.review-item-value {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-summary-list {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .5rem 1.5rem;
+  margin: 1.5rem 0;
+}
+
+.review-summary-list dt {
+  font-weight: 400;
+  color: var(--tblr-secondary);
+}
+
+.review-summary-list dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+@keyframes review-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-card {
+    animation: none;
+  }
+}
+
 /* ===== Achievements (#1501) ===== */
 /* A tile on the profile page: as wide as the longest line under it, „noch 4 Jahre 11 Monate“. The
    whole tile is the button that opens its popover; it looks like the tile, not like a button. */
