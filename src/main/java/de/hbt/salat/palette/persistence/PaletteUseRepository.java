@@ -25,4 +25,12 @@ public interface PaletteUseRepository extends JpaRepository<PaletteUse, Long> {
 
   @Query("select coalesce(sum(u.useCount), 0) from PaletteUse u where u.salatUser.id = :salatUserId")
   long sumUses(long salatUserId);
+
+  /** The runs per day of one login in the period, ordered by day - for the year review (#1626). */
+  @Query("""
+      select new de.hbt.salat.palette.domain.PaletteUseDay(u.salatUser.id, u.useDate, u.useCount)
+      from PaletteUse u where u.salatUser.id = :salatUserId and u.useDate between :from and :until
+      order by u.useDate
+      """)
+  List<PaletteUseDay> findDaysOfLoginBetween(long salatUserId, LocalDate from, LocalDate until);
 }
