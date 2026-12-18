@@ -106,6 +106,8 @@ class BookingReviewCardsTest {
       assertThat(card.definition()).isEqualTo(WORD_OF_YEAR);
       assertThat(card.headlineArgs()).containsExactly("Review");
       assertThat(card.textArgs()).containsExactly(4L, 36);
+      assertThat(card.items()).extracting(ReviewCard.Item::label, ReviewCard.Item::detail)
+          .containsExactly(tuple("„Review: Deployment der neuen Version“", "04.02.2026 · ABC-12 - Auftrag ABC-12"));
     }
 
     @Test

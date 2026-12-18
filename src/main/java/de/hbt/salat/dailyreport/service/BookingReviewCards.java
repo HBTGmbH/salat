@@ -43,6 +43,7 @@ final class BookingReviewCards {
   static final int MIN_WORD_COUNT = 3;
   /** A description is quoted at most this long; a longer one is cut with an ellipsis. */
   static final int QUOTE_LENGTH = 120;
+  private static final String DATE_PATTERN = "dd.MM.yyyy";
 
   private static final Pattern TICKET_KEY = Pattern.compile("\\b[A-Za-z][A-Za-z0-9]*-\\d+\\b");
   private static final Pattern NOT_A_LETTER = Pattern.compile("[^\\p{L}]+");
@@ -110,17 +111,19 @@ final class BookingReviewCards {
     return Optional.of(ReviewCard.of(VARIETY, List.of(suborders), List.of(orders, customers)));
   }
 
-  /** The word used most in the descriptions, and how long the longest description was. */
+  /** The word used most in the descriptions, and the longest description itself, with its day and order. */
   static Optional<ReviewCard> wordOfYear(List<ReviewBooking> standard) {
     var counts = new HashMap<String, Long>();
     var spellings = new HashMap<String, Map<String, Long>>();
-    int longest = 0;
+    ReviewBooking longest = null;
     for (var booking : standard) {
       var description = booking.taskdescription();
       if (description == null || description.isBlank()) {
         continue;
       }
-      longest = Math.max(longest, description.strip().length());
+      if (longest == null || description.strip().length() > longest.taskdescription().strip().length()) {
+        longest = booking;
+      }
       for (var token : NOT_A_LETTER.split(TICKET_KEY.matcher(description).replaceAll(" "))) {
         var word = token.toLowerCase(Locale.ROOT);
         if (word.length() < MIN_WORD_LENGTH || STOPWORDS.contains(word)) {
@@ -133,9 +136,11 @@ final class BookingReviewCards {
     var top = counts.entrySet().stream()
         .filter(entry -> entry.getValue() >= MIN_WORD_COUNT)
         .min(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()));
-    int longestLength = longest;
-    return top.map(entry -> ReviewCard.of(WORD_OF_YEAR, List.of(usualSpelling(spellings.get(entry.getKey()))),
-        List.of(entry.getValue(), longestLength)));
+    var longestBooking = longest;
+    return top.map(entry -> new ReviewCard(WORD_OF_YEAR, List.of(usualSpelling(spellings.get(entry.getKey()))),
+        List.of(entry.getValue(), longestBooking.taskdescription().strip().length()),
+        List.of(ReviewCard.Item.of("„" + longestBooking.taskdescription().strip() + "“",
+            DateUtils.format(longestBooking.day(), DATE_PATTERN) + " · " + orderLabel(longestBooking), null))));
   }
 
   /** How many different tickets the bookings named, and the one named most. */
