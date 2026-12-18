@@ -22,6 +22,8 @@ salat:
   # dem Anlegen der Testdaten.
   training:
     regular-suborder-signs: []
+  company:
+    customer-shortname: ""
   vacation:
     customerorder-sign: ""
     do-not-calculate-signs: []

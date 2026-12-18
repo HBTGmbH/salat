@@ -117,6 +117,11 @@ salat:
     # env: SALAT_TRAINING_MEDIAN_HIGHLIGHT_DAYS — liegt der HBT-Median im Fortbildungskonto um mehr
     # als so viele Arbeitstage über der eigenen regulären Fortbildung, wird er hervorgehoben (#827).
     median-highlight-days: 4
+  company:
+    # env: SALAT_COMPANY_CUSTOMER_SHORTNAME — der Kunde, der das eigene Unternehmen ist (#1626): auf ihm
+    # laufen die internen Aufträge. Wo Kunden gezählt werden (Jahresrückblick), zählt er nicht mit.
+    # Leer schaltet die Rolle ab.
+    customer-shortname: HBT
   vacation:
     # env: SALAT_VACATION_CUSTOMERORDER_SIGN — der Urlaubsauftrag. Seine Unteraufträge sind die
     # Jahres-Unteraufträge mit berechnetem Urlaubsanspruch, außer denen der Liste darunter.

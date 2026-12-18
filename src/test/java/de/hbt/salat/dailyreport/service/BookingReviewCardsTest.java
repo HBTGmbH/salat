@@ -86,14 +86,17 @@ class BookingReviewCardsTest {
   }
 
   @Test
-  void variety_counts_distinct_suborders_orders_and_customers() {
-    var card = BookingReviewCards.variety(List.of(
+  void variety_counts_distinct_suborders_orders_and_customers_but_not_the_company_itself() {
+    var bookings = List.of(
         booking("2026-02-02", 1, "ABC-12", 10, "a"), booking("2026-02-03", 1, "ABC-12", 10, "b"),
-        booking("2026-02-04", 1, "ABC-12", 11, "c"), booking("2026-02-02", 2, "DEF-1", 20, "d"))).orElseThrow();
+        booking("2026-02-04", 1, "ABC-12", 11, "c"), booking("2026-02-02", 2, "DEF-1", 20, "d"),
+        booking("2026-02-05", 3, "INTERN", 30, "e"));
+
+    var card = BookingReviewCards.variety(bookings, customerId -> customerId == 3).orElseThrow();
 
     assertThat(card.definition()).isEqualTo(VARIETY);
-    assertThat(card.headlineArgs()).containsExactly(3L);
-    assertThat(card.textArgs()).containsExactly(2L, 2L);
+    assertThat(card.headlineArgs()).containsExactly(4L);
+    assertThat(card.textArgs()).containsExactly(3L, 2L);
   }
 
   @Nested

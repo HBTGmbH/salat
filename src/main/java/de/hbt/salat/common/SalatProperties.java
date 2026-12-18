@@ -33,6 +33,7 @@ public class SalatProperties {
   private Training training = new Training();
   private Secret secret = new Secret();
   private Review review = new Review();
+  private Company company = new Company();
 
 
   /**
@@ -188,6 +189,15 @@ public class SalatProperties {
     /** By key id. A key that is no longer active stays until the start has encrypted its rows anew. */
     @ToString.Exclude
     private Map<String, String> keys = new HashMap<>();
+  }
+
+  /**
+   * The company itself as a customer (#1626, → {@code OwnCompany}): internal orders run on it. Named by
+   * short name in {@code application.yaml}; empty means the role is off.
+   */
+  @Data
+  public static class Company {
+    private String customerShortname;
   }
 
   /**
