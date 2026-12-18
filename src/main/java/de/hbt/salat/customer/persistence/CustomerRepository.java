@@ -1,6 +1,7 @@
 package de.hbt.salat.customer.persistence;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
@@ -12,6 +13,9 @@ import de.hbt.salat.customer.domain.CustomerSearchRow;
 @Repository
 public interface CustomerRepository extends PagingAndSortingRepository<Customer, Long>,
     CrudRepository<Customer, Long> {
+
+  /** The customer with this short name - unique by {@code uk_customer_shortname} (#1626, {@code OwnCompany}). */
+  Optional<Customer> findByShortname(String shortname);
 
   @Query("""
       select c from Customer c order by upper(c.shortname) asc

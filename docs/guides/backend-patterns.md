@@ -36,6 +36,9 @@ geändert wird.
   `application.yaml` (`salat.vacation`, `salat.training`). `SpecialOrders` resolves them into ids at
   start and answers by id; their signs, and those of every order and suborder above them, are locked
   (CO-0007, SO-0007). No code recognizes a role by comparing a sign — ask `SpecialOrders`.
+  The company itself as a customer works the same way (#1626): named by short name in
+  `salat.company.customer-shortname`, resolved into its id at start by `OwnCompany` (`customer`), asked
+  by id — never recognized by comparing a short name.
 - **The complete order sign is stored** (#1342): `suborder.complete_order_sign`
   (`Suborder#getCompleteOrderSign()`, `ORDER/01/02`, without a trailing slash) is the one source of the
   complete sign — for Java, JPQL, views, reports and ETL definitions alike. Nothing rebuilds it from the

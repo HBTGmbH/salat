@@ -9,6 +9,7 @@ import de.hbt.salat.common.review.ReviewCardDefinition;
 import de.hbt.salat.common.review.ReviewContributor;
 import de.hbt.salat.common.review.ReviewPerson;
 import de.hbt.salat.common.util.ClockProvider;
+import de.hbt.salat.customer.service.OwnCompany;
 import de.hbt.salat.dailyreport.domain.ReviewBooking;
 import de.hbt.salat.jira.domain.JiraTicketInfo;
 import de.hbt.salat.jira.service.JiraTicketService;
@@ -47,6 +48,7 @@ public class DailyReportReviewContributor implements ReviewContributor {
   private final BookingReviewService bookingReviewService;
   private final SpecialOrders specialOrders;
   private final JiraTicketService jiraTicketService;
+  private final OwnCompany ownCompany;
 
   @Override
   public List<ReviewCard> cards(ReviewPerson person, int year) {
@@ -61,7 +63,7 @@ public class DailyReportReviewContributor implements ReviewContributor {
     return List.of(
             BookingReviewCards.firstBooking(standard),
             BookingReviewCards.topOrders(standard),
-            BookingReviewCards.variety(standard),
+            BookingReviewCards.variety(standard, ownCompany::isOwnCustomer),
             BookingReviewCards.wordOfYear(standard),
             BookingReviewCards.tickets(references, references.isEmpty() ? Map.of() : ticketTitles(standard)),
             BookingReviewCards.sameDay(standard),

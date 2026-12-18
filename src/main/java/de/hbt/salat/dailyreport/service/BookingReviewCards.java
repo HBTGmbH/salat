@@ -107,14 +107,15 @@ final class BookingReviewCards {
         List.of(first.getValue(), share), items));
   }
 
-  /** How many different suborders, orders and customers the year touched. */
-  static Optional<ReviewCard> variety(List<ReviewBooking> standard) {
+  /** How many different suborders, orders and customers the year touched - the company itself is no customer. */
+  static Optional<ReviewCard> variety(List<ReviewBooking> standard, LongPredicate isOwnCompany) {
     if (standard.isEmpty()) {
       return Optional.empty();
     }
     long suborders = standard.stream().map(ReviewBooking::suborderId).distinct().count();
     long orders = standard.stream().map(ReviewBooking::customerorderId).distinct().count();
-    long customers = standard.stream().map(ReviewBooking::customerId).distinct().count();
+    long customers = standard.stream().map(ReviewBooking::customerId).distinct()
+        .filter(customerId -> !isOwnCompany.test(customerId)).count();
     return Optional.of(ReviewCard.of(VARIETY, List.of(suborders), List.of(orders, customers)));
   }
 
