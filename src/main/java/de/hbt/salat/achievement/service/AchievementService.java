@@ -169,6 +169,28 @@ public class AchievementService {
   }
 
   /**
+   * The levels the person - the logged-in one, or the one acted as - reached in the calendar year,
+   * in the order they were reached: for the year review (#1626).
+   */
+  @Transactional(readOnly = true)
+  public List<AchievementProfile.Reached> getReachedInYearOfCurrentPerson(int year) {
+    var employeeId = authorizedEmployee.getEmployeeId();
+    if (employeeId == null) {
+      return List.of();
+    }
+    return achievementRepository.findAllByEmployeeId(employeeId).stream()
+        .filter(achievement -> achievement.getAchievedOn().getYear() == year
+            && registry.isKnown(achievement.getAchievementKey(), achievement.getAchievementLevel()))
+        .map(achievement -> {
+          var definition = registry.find(achievement.getAchievementKey()).orElseThrow();
+          return new AchievementProfile.Reached(definition, achievement.getAchievementLevel(),
+              definition.tierOf(achievement.getAchievementLevel()), achievement.getAchievedOn());
+        })
+        .sorted(comparing(AchievementProfile.Reached::achievedOn).thenComparing(AchievementProfile.Reached::level))
+        .toList();
+  }
+
+  /**
    * Whether the popup has something to announce. Asked on every full page, so it is a single small
    * query; while somebody acts as another person, nothing is announced - the achievement belongs to
    * the other person.
