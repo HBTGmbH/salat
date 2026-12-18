@@ -20,6 +20,8 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.stream.Collectors;
+import de.hbt.salat.employee.domain.EmploymentSpan;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -674,4 +676,14 @@ public class EmployeecontractService {
 
   }
 
+
+  /**
+   * The ids of the people with a contract valid on the day (#1626) — for a job that addresses
+   * everybody employed, such as the one announcing the year review. Management only.
+   */
+  @Transactional(readOnly = true)
+  public Set<Long> getEmployeeIdsEmployedOn(LocalDate day) {
+    return employeecontractRepository.findSpansOfEmployeesEmployedOn(day).stream()
+        .map(EmploymentSpan::employeeId).collect(Collectors.toSet());
+  }
 }

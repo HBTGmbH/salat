@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Kuendigt den Jahresrueckblick an (#1626), eingebunden von layout/base.html, sobald der Stichtag da
+       ist und die Person ihn noch nicht gesehen hat; salat.js oeffnet ihn nach dem Laden, aber nie
+       zusammen mit dem Achievement-Popup. Wie auch immer er geschlossen wird - Knopf, Kreuz, Esc,
+       Klick daneben -, hidden.bs.modal schickt den POST, der das Jahr als gesehen markiert; "Jetzt
+       ansehen" tut das mit dem Aufruf der Seite. */-->
+<div th:fragment="popup(year)" class="modal modal-blur fade" id="reviewPopup" tabindex="-1" role="dialog"
+     aria-labelledby="reviewPopupTitle" data-review-dialog="announce"
+     th:hx-post="@{/review/{year}/seen(year=${year})}" hx-trigger="hidden.bs.modal" hx-swap="none">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="reviewPopupTitle" th:text="#{main.review.popup.title(${year})}">Dein Jahresrückblick 2026 ist da</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" th:aria-label="#{main.button.close}"></button>
+      </div>
+      <div class="modal-body py-4 text-center">
+        <div class="review-card-icon avatar avatar-xl bg-primary-lt"><i class="ti ti-sparkles" aria-hidden="true"></i></div>
+        <p class="mb-0 fs-3" th:text="#{main.review.popup.text}">Was war dein Jahr in Salat? Ein paar Karten, nur für dich.</p>
+      </div>
+      <div class="modal-footer justify-content-center gap-2">
+        <button type="button" class="btn btn-link" data-bs-dismiss="modal" th:text="#{main.review.popup.later}">Später</button>
+        <a class="btn btn-primary" th:href="@{/review/{year}(year=${year})}" th:text="#{main.review.popup.open}">Jetzt ansehen</a>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
