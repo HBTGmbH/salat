@@ -1248,6 +1248,38 @@ Der Maßstab gilt in **beiden Farbmodi**. Die Sidebar trägt `data-bs-theme="dar
 immer dunkel — Textfarben darin sind auch im hellen Modus gegen `#262626` zu prüfen, nicht gegen
 Weiß.
 
+#### Stand seit Tabler 1.8 (#1632)
+
+Tabler 1.8 bringt eigene Texttöne (`--tblr-*-text`, hell abgedunkelt, dunkel aufgehellt), aus der
+Füllung berechnete Vordergrundfarben für Buttons (`--tblr-*-fg`) und lesbare Tönungen mit. Gemessen
+nach dem Verfahren unten, **ohne** eine einzige Korrektur aus `salat.css`: 702 Proben je Farbmodus
+(Standard- und Sekundärtext, 18 `text-*`, 18 Badges, 18 getönte Flächen, alle gefüllten, Outline- und
+Ghost-Buttons samt Hover, Warn-Alert, Reiter) auf Seitenfläche, Karte, gestreifter und markierter
+Tabellenzeile und in der Sidebar, dazu Sweeps über jedes sichtbare Textelement von Einzelübersicht,
+Dashboard, Meine Konten, Buchungsliste (1.359 Elemente) und Matrix. Ergebnis: **alles ≥ 4,5:1,
+Hover ≥ 4,54:1 — mit einer Ausnahme**, `.text-body-tertiary` in der Fußzeile (hell 3,06:1, dunkel
+4,42:1).
+
+Damit sind die Mischungen für `text-*`, die normale Textfarbe auf `bg-*-lt`, die Button-Schrift
+(`-fg`), die Hover-Füllungen, die Outline-/Ghost-Farben, `btn-link` und die Umlenkung von
+`.text-muted`, `.text-body-secondary` und `.nav-tabs` aus `salat.css` **gestrichen** — rund 400
+Zeilen. Die Abschnitte unten beschreiben, warum es sie bis Tabler 1.7 gab; ihre Messwerte sind
+Geschichte. Geblieben sind drei Designentscheidungen und eine Korrektur:
+
+| Regel | Grund | gemessen (Tabler 1.8) |
+|---|---|---|
+| `--tblr-yellow`/`--tblr-warning: #ffcc00` mit `--tblr-warning-fg: var(--tblr-dark)` und `.alert-warning { --tblr-alert-color: var(--tblr-warning-text) }` | Tablers Gelb ist seit 1.8 ein Bernstein (`#a96100`), siehe [Ein satteres Gelb](#ein-satteres-gelb-als-tablers) | Badge und `btn-warning` 11,86:1, Hover 9,72:1, `text-warning` hell 6,82:1 / dunkel 10,04:1, Alert 6,60:1 / 8,49:1 |
+| `.badge.bg-*-lt` voll gefüllt mit weißer Schrift, Gelb mit dunkler | Flags-Spalte, siehe [Badges](#badges-gefüllt-statt-getönt) | 4,83:1 (`lime`) bis 11,86:1; Rot, Pink, Azur, Orange, Teal, Cyan mit 5 % Schwarz 5,19–5,26:1, Grün und Lime auf dem vollen Ton 4,85:1 / 4,83:1 |
+| `--salat-today` und der Tag-Hover | eigene Merkmale, keine Tabler-Klassen | unverändert, Matrix und Einzelübersicht im Sweep ohne Befund; die Heute-Legende der Matrix trägt die normale Textfarbe (Tablers Badge-Grau 4,24:1) |
+| `.text-body-tertiary { color: var(--tblr-secondary-color) }` | der eine Durchfaller | hell 6,79:1, dunkel 6,00:1 |
+
+Fokusring in voller Primärfarbe bleibt (hell 5,00:1, dunkel 3,59:1 gegen die Karte, WCAG 1.4.11).
+Sichtbare Folge des Umbaus: getönte Flächen tragen wieder farbige Schrift (Tablers `-text`-Ton), die
+Zahlen in `text-*` und die Aufschriften der Outline-Buttons kommen in Tablers Mischung statt unserer.
+
+Ein neuer Farbton braucht seit 1.8 **keinen** eigenen Eintrag mehr in `salat.css` — solange er aus
+Tablers Palette kommt. Eine neue Badge-Farbe braucht ihre Füllung in der Badge-Liste.
+
 #### Messverfahren
 
 Die Werte unten sind gemessen, nicht geschätzt: eine eigenständige Seite bindet die echten
@@ -1687,7 +1719,7 @@ benannt und begründet:
 
 | Ort | Literal | Begründung |
 |---|---|---|
-| `salat.css`, `--tblr-yellow`/`--tblr-warning` | `#ffcc00` | Tabler kennt genau ein Gelb (`#f59f00`), und das ist ein Bernstein — als Fläche gelesen ein Ocker. Siehe [Ein satteres Gelb](#ein-satteres-gelb-als-tablers) |
+| `salat.css`, `--tblr-yellow`/`--tblr-warning` | `#ffcc00` | Tablers Gelb (`#f59f00`, `warning` seit 1.8 `#a96100`) ist ein Bernstein — als Fläche gelesen ein Ocker. Siehe [Ein satteres Gelb](#ein-satteres-gelb-als-tablers) |
 | `salat.css`, `::selection` | `#fff` | Mischpartner zum Aufhellen der Primärfarbe. Für den dunklen Modus hält Tabler kein helles Blau bereit: `--tblr-blue-200` ist `color-mix(… 20%, transparent)` und wird auf dunklem Grund selbst dunkel |
 | `matrix.html`, Popover-Schatten | `rgba(0,0,0,…)`, `rgba(255,255,255,…)` | Für Schattenfarben gibt es in Tabler kein Token |
 | `static/style/invoiceprint.css` | `1px solid black` | Reines Druck-Stylesheet, kein Bildschirmkontrast |
