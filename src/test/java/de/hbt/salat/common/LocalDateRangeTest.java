@@ -357,10 +357,16 @@ public class LocalDateRangeTest {
 
   @Test
   public void testOverlaps_disjunctFutureYear_returnsFalse() {
-    LocalDate currentDate = LocalDate.now();
-    LocalDateRange range1 = new LocalDateRange(currentDate, currentDate.plusDays(3));
-    var year = Year.now().plusYears(1);
-    assertFalse(range1.overlaps(year));
+    // Feste Daten: mit LocalDate.now() reichte der Bereich vom 29. bis 31.12. ins Folgejahr.
+    LocalDate date = LocalDate.of(2026, 6, 15);
+    LocalDateRange range1 = new LocalDateRange(date, date.plusDays(3));
+    assertFalse(range1.overlaps(Year.of(2027)));
+  }
+
+  @Test
+  public void testOverlaps_rangeReachingIntoNextYear_returnsTrue() {
+    LocalDateRange range1 = new LocalDateRange(LocalDate.of(2026, 12, 29), LocalDate.of(2027, 1, 1));
+    assertTrue(range1.overlaps(Year.of(2027)));
   }
 
   @Test
